@@ -1,0 +1,16 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "cet-focus",
+      "runtimeExecutable": "/Users/x./.local/nodejs/bin/node",
+      "runtimeArgs": ["node_modules/next/dist/bin/next", "dev", "--port", "3100"],
+      "port": 3100
+    },
+    {
+      "name": "cet-focus-prod",
+      "url": "http://localhost:3101",
+      "port": 3101
+    }
+  ]
+}

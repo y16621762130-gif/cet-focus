@@ -1,0 +1,121 @@
+// Prisma schema — SQLite by default (zero-config local start).
+// Switching to PostgreSQL: set provider = "postgresql" and DATABASE_URL, then `prisma db push`.
+// Note: Json columns are stored as String (JSON-serialized) so the same schema works on both engines.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  name         String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  progress UserWordProgress[]
+  decks    CustomDeck[]
+  logs     StudyLog[]
+  settings UserSettings?
+}
+
+model Word {
+  id         String @id @default(cuid())
+  book       String // CET4 | CET6
+  word       String
+  phoneticUK String
+  phoneticUS String
+  pos        String
+  meaning    String
+  roots      String
+  mnemonic   String
+  exampleEn  String
+  exampleZh  String
+  // JSON string: { sentence, answer, options: string[], explanation }
+  cloze      String
+  order      Int    @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Progress rows reference words by (book, word) strings, not by foreign key,
+  // so a word list can be replaced/reseeded without touching learner data.
+  @@unique([book, word])
+  @@index([book, order])
+}
+
+model UserWordProgress {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  book  String @default("CET4")
+  word  String
+  // SM-2 state
+  easeFactor   Float    @default(2.5)
+  interval     Int      @default(0)
+  repetitions  Int      @default(0)
+  nextReviewAt DateTime @default(now())
+  status       String   @default("new") // new | learning | review | mastered
+  lapses       Int      @default(0)
+  // notebook / error book
+  favorite     Boolean  @default(false)
+  inNotebook   Boolean  @default(false)
+  correctCount Int      @default(0)
+  wrongCount   Int      @default(0)
+  lastReviewedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, book, word])
+  @@index([userId, nextReviewAt])
+  @@index([userId, status])
+}
+
+model CustomDeck {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name   String
+  // JSON string of LocalCustomWord[]
+  words  String @default("[]")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model StudyLog {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  date        String // YYYY-MM-DD (local day)
+  newCount    Int    @default(0)
+  reviewCount Int    @default(0)
+  correct     Int    @default(0)
+  wrong       Int    @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, date])
+  @@index([userId, date])
+}
+
+model UserSettings {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // JSON string of the whole local settings object
+  data   String @default("{}")
+  updatedAt DateTime @updatedAt
+}
