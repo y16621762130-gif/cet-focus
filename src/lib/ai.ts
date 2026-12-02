@@ -840,6 +840,11 @@ export async function generateTranslationTask(
   const { data, meta } = await runWithFallback<z.infer<typeof TranslationTaskSchema>>({
     refresh: opts.refresh,
     blocked: opts.blocked,
+    // One paper per level, kept server-side: opening the lab should not cost
+    // ten seconds of generation when nothing has been answered yet. "换一题"
+    // passes refresh and gets a fresh prompt.
+    cacheKey: `translate:task:${book ?? "CET4"}`,
+    cacheKind: "translate",
     schema: TranslationTaskSchema,
     produce: () =>
       chatStructured(
@@ -996,9 +1001,13 @@ export async function generateBankedCloze(
   const { data, meta } = await runWithFallback<z.infer<typeof BankedClozeSchema>>({
     refresh: opts.refresh,
     blocked: opts.blocked,
+    // A paper costs the model ~4k tokens and the learner 20-40 s. Cache one
+    // per level so the lab opens instantly; "换一篇" bypasses it.
+    cacheKey: `banked-cloze:${book ?? "CET4"}`,
+    cacheKind: "banked-cloze",
     schema: BankedClozeSchema,
-    produce: () =>
-      chatStructured(
+    produce: async () => {
+      const raw = await chatStructured(
         "你是一名中国大学英语四六级命题老师。请生成一篇选词填空：passage 约 200 个英文单词，" +
           "10 个空分别标记为 [1] 到 [10]；wordBank 正好 15 个选项，label 依次为 A 到 O；" +
           "answers 正好 10 条，对应每个空格的正确选项、词性判断依据和语境解释。" +
@@ -1014,24 +1023,29 @@ export async function generateBankedCloze(
         // Composing the paper is ~4k output tokens; thinking tokens add tens of
         // seconds of wall-clock without improving which word fits which blank.
         "low",
-      ),
+      );
+      // A paper the UI cannot render must not reach the cache: a stored payload
+      // is served back for every later visit, while throwing here falls through
+      // to the built-in bank and leaves nothing behind.
+      const labelOf = (o: unknown) =>
+        o && typeof o === "object" && "label" in o
+          ? String((o as { label?: unknown }).label ?? "").trim().toUpperCase()
+          : "";
+      const passage = typeof raw.passage === "string" ? raw.passage : "";
+      const markers = passage.match(/\[\d+\]/g) ?? [];
+      const bank = Array.isArray(raw.wordBank) ? raw.wordBank : [];
+      const answers = Array.isArray(raw.answers) ? raw.answers : [];
+      const labels = new Set(bank.map(labelOf));
+      const dangling = answers.filter((a) => !labels.has(labelOf(a)));
+      if (markers.length !== 10 || answers.length !== 10 || dangling.length > 0) {
+        throw new Error(
+          `unusable paper (markers=${markers.length}, answers=${answers.length}, dangling=${dangling.length})`,
+        );
+      }
+      return raw;
+    },
     fallback: () => pickBankedCloze(),
   });
-
-  // Guard against a model that ignores the [1]..[10] convention: the UI needs
-  // exactly ten markers to render blanks. Every answer must also point at an
-  // option that actually exists, otherwise the result panel renders a blank
-  // where the word should be and the paper cannot be scored.
-  const markers = data.passage.match(/\[\d+\]/g) ?? [];
-  const labels = new Set(data.wordBank.map((w) => w.label.trim().toUpperCase()));
-  const dangling = data.answers.filter((a) => !labels.has(a.label.trim().toUpperCase()));
-  if (markers.length !== 10 || data.answers.length !== 10 || dangling.length > 0) {
-    console.warn(
-      `[ai] banked-cloze unusable (markers=${markers.length}, answers=${data.answers.length}, dangling=${dangling.length}), using fallback`,
-    );
-    const fallback = pickBankedCloze();
-    return { ...fallback, mock: true, cached: false, configured: aiConfigured(), fallbackReason: "upstream_error" };
-  }
 
   return { ...data, ...meta };
 }
