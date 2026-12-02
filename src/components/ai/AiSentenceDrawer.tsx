@@ -35,7 +35,7 @@ export function AiSentenceDrawer({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (fresh = false) => {
     if (!word) return;
     setLoading(true);
     setError(null);
@@ -43,7 +43,7 @@ export function AiSentenceDrawer({
       const res = await fetch("/api/ai/sentence", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ word, book }),
+        body: JSON.stringify({ word, book, fresh }),
       });
       const json = (await res.json()) as AiSentence & { error?: string };
       if (!res.ok) throw new Error(json.error ?? "生成失败");
@@ -138,7 +138,7 @@ export function AiSentenceDrawer({
               </div>
             )}
 
-            <Button variant="secondary" className="w-full" onClick={() => void load()}>
+            <Button variant="secondary" className="w-full" onClick={() => void load(true)}>
               <RefreshCw className="h-4 w-4" /> 换一个例句
             </Button>
           </>

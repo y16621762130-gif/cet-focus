@@ -111,6 +111,27 @@ model StudyLog {
   @@index([userId, date])
 }
 
+/// Cache of model-generated study material (AI example sentences, stories).
+/// Generated on demand when a learner opens a word, then reused for every
+/// later request — including requests from other learners — so the same word
+/// is only ever paid for once. Keyed by kind + word (+ book), not by user.
+model AiCache {
+  id        String   @id @default(cuid())
+  /// e.g. "sentence:cet4:abandon"
+  key       String   @unique
+  /// "sentence" | "story"
+  kind      String
+  /// JSON payload of the generated content
+  payload   String
+  model     String   @default("")
+  /// how many times this entry was served from cache
+  hits      Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([kind])
+}
+
 model UserSettings {
   id     String @id @default(cuid())
   userId String @unique

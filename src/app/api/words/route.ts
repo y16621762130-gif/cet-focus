@@ -9,6 +9,13 @@ export async function GET(request: Request) {
   const limitParam = Number(searchParams.get("limit") ?? "0");
 
   try {
+    // Cheap freshness probe: clients compare this against their IndexedDB count
+    // so a grown vocabulary is picked up without re-downloading every word.
+    if (searchParams.get("count") === "1") {
+      const count = await prisma.word.count({ where: book ? { book } : undefined });
+      return NextResponse.json({ count });
+    }
+
     const words = await prisma.word.findMany({
       where: book ? { book } : undefined,
       orderBy: [{ book: "asc" }, { order: "asc" }],

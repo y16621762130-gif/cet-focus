@@ -10,7 +10,7 @@
 # 1. 安装依赖（postinstall 会自动 prisma generate）
 npm install
 
-# 2. 初始化数据库并写入内置词库（130 个四六级核心词条）
+# 2. 初始化数据库并写入词库（CET-4 2612 + CET-6 2351 词）
 npx prisma db push
 npx prisma db seed
 
@@ -42,8 +42,21 @@ npx prisma studio    # 查看云端数据
 | `AI_API_KEY` | OpenAI 兼容接口 Key，留空则启用内置示例模式 | 空 |
 | `AI_BASE_URL` | 接口地址（OpenAI / DeepSeek / 任意代理） | `https://api.openai.com/v1` |
 | `AI_MODEL` | 模型名 | `gpt-4o-mini` |
+| `AI_REASONING_EFFORT` | 可选，思考型模型的推理强度；`low` 可显著降低首字延迟 | 空（不发送） |
 
 未配置 `AI_API_KEY` 时，AI 实验室会展示提示条并返回**基于内置词库的高质量示例响应**（真实例句 + 翻译 + 词根提示），所有交互闭环可用。
+
+### AI 例句：按需生成 + 服务端缓存
+
+词库里只有 130 个精编词自带例句，其余约 4800 个批量词是**按需生成**的：在卡片上点 ✨ 打开「AI 助记」时才调用模型，生成的例句、翻译、搭配和写作提示会写入 `AiCache` 表。
+
+- 缓存键是 `sentence:<单词>`，与用户无关 —— **同一个词全局只生成一次**，之后所有学习者的请求都直接命中缓存。
+- 实测延迟：首次生成约 6 秒（`deepseek-v4.1-flash` + `reasoning_effort=low`），缓存命中约 10 毫秒。
+- 副作用：学习者实际用到的词才会产生费用，一天学 20 个词就是 20 次调用，远低于批量预生成。
+- `AiCache.hits` 记录每个词被缓存命中的次数，便于观察哪些词最常被查。
+- 需要"换一个例句"时前端传 `fresh: true` 绕过缓存重新生成，并覆盖该词的缓存记录。
+
+如果希望**提前预热**缓存（例如让新部署的服务器上常用词一打开就有例句），可以跑批量脚本见下方「词库构成」。
 
 **切换到 PostgreSQL**：把 `prisma/schema.prisma` 的 `provider` 改为 `postgresql`，设置 `DATABASE_URL`，再执行 `npx prisma db push` 即可（Schema 未使用任何 SQLite 专属特性，Json 字段统一以字符串存储）。
 
@@ -76,8 +89,9 @@ npx prisma studio    # 查看云端数据
 ```
 prisma/
   schema.prisma        User / Word / UserWordProgress / CustomDeck / StudyLog / UserSettings
-  seed.ts              写入内置词库 + 演示账号
-  seed-data/           cet4.ts(65) / cet6.ts(65) 真实词条（音标、词根、记忆法、双语例句、语境题）
+  seed.ts              写入词库 + 演示账号（精编词优先，批量词补充其余）
+  seed-data/           cet4.ts(65) / cet6.ts(65) 精编词条（音标、词根、记忆法、双语例句、语境题）
+  seed-data/bulk/      cet4.json(2612) / cet6.json(2351) 批量词条（拼写、音标、释义）
 src/
   app/
     api/auth/*         注册 / 登录 / 登出 / 会话（JWT + bcrypt，httpOnly Cookie）
@@ -98,6 +112,28 @@ src/
   store/app.ts         Zustand 全局状态（设置、词库、进度、同步状态）
 tests/                 srs.test.ts · csv.test.ts
 ```
+
+### 词库构成
+
+| 类型 | 数量 | 内容 |
+| --- | --- | --- |
+| 精编词 `prisma/seed-data/*.ts` | 130 | 音标、词根词缀、记忆法、双语例句、语境填空题，逐条撰写 |
+| 批量词 `prisma/seed-data/bulk/*.json` | 约 4800 | 拼写、英美音标、中文释义（词性 CET-6 齐全、CET-4 源数据未提供） |
+
+批量词缺词根/例句/语境题时，卡片会自动隐藏对应区块，刷题自动退化为四选一词义题，不影响使用。缺的例句走「AI 例句：按需生成 + 服务端缓存」（见上），无需预先准备。
+
+如果想让某些词**提前**带上例句（写入 `Word` 表本身，可离线、所有用户可见），用批量脚本作为可选的预热手段：
+
+```bash
+# 1) 重新生成批量词表（可选；需先拿到 qwerty-learner 的 CET4_T.json / CET6_T.json）
+node scripts/build-bulk-dict.mjs CET4_T.json CET6_T.json
+
+# 2) 用 OpenAI 兼容接口补全词根 / 记忆法 / 双语例句 / 语境题
+#    配置 .env 的 AI_API_KEY、AI_BASE_URL、AI_MODEL 后运行，可中断续跑
+node scripts/enrich-words.mjs --book CET4 --limit 40
+```
+
+浏览器端词库缓存在 IndexedDB。每次启动会用 `/api/words?count=1` 比对服务端词数，服务端变多时自动重拉全量词库，学习进度存在独立表里不受影响。
 
 ### 存储与同步
 

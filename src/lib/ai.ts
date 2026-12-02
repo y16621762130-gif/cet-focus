@@ -9,6 +9,8 @@ export type AiSentence = {
   collocations: string[];
   tip: string;
   mock: boolean;
+  /** true when the payload came from the AiCache table instead of a fresh call */
+  cached?: boolean;
 };
 
 export type AiStory = {
@@ -34,6 +36,17 @@ function client(): OpenAI {
 
 function modelName(): string {
   return process.env.AI_MODEL || "gpt-4o-mini";
+}
+
+/**
+ * Some gateway models are "thinking" models that burn seconds on reasoning
+ * tokens before answering. Vocabulary sentences do not need that, so an
+ * optional AI_REASONING_EFFORT (e.g. "low") is forwarded when configured.
+ * OpenAI's own endpoints reject the field, so it is only sent when set.
+ */
+function reasoningParams(): Record<string, unknown> {
+  const effort = process.env.AI_REASONING_EFFORT?.trim();
+  return effort ? { reasoning_effort: effort } : {};
 }
 
 /** 从模型输出里尽力提取一个 JSON 对象（兼容 markdown 代码块、前后缀说明文字）。 */
@@ -76,7 +89,8 @@ async function chatJSON(system: string, user: string, retry = false): Promise<Re
     max_tokens: 1600,
     response_format: { type: "json_object" },
     messages,
-  });
+    ...reasoningParams(),
+  } as OpenAI.Chat.ChatCompletionCreateParamsNonStreaming);
   const text = res.choices[0]?.message?.content ?? "";
   const parsed = extractJson(text);
   if (parsed) return parsed;
@@ -104,7 +118,8 @@ async function chatStructured(
         { role: "system", content: `${system}\n必须调用 ${tool.name} 工具来返回结果。` },
         { role: "user", content: user },
       ],
-    });
+      ...reasoningParams(),
+    } as OpenAI.Chat.ChatCompletionCreateParamsNonStreaming);
     const call = res.choices[0]?.message?.tool_calls?.[0];
     const args = call && call.type === "function" ? call.function.arguments : "";
     const parsed = args ? extractJson(args) : null;
@@ -143,6 +158,44 @@ const STORY_TOOL = {
     required: ["title", "story", "translation"],
   },
 } as const;
+
+/**
+ * Read a cached payload. Cache misses and an unreachable AiCache table both
+ * return null so generation falls through to the model — the cache is an
+ * optimisation, never a dependency.
+ */
+async function readCache(key: string): Promise<Record<string, unknown> | null> {
+  try {
+    const row = await prisma.aiCache.findUnique({ where: { key } });
+    if (!row) return null;
+    // Fire-and-forget hit counter; a failure here must not break the response.
+    void prisma.aiCache
+      .update({ where: { key }, data: { hits: { increment: 1 } } })
+      .catch(() => {});
+    const parsed: unknown = JSON.parse(row.payload);
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
+  } catch (error) {
+    console.error("[ai] cache read failed:", error);
+    return null;
+  }
+}
+
+async function writeCache(
+  key: string,
+  kind: string,
+  payload: Record<string, unknown>,
+): Promise<void> {
+  const data = { kind, payload: JSON.stringify(payload), model: modelName() };
+  try {
+    await prisma.aiCache.upsert({
+      where: { key },
+      create: { key, ...data },
+      update: data,
+    });
+  } catch (error) {
+    console.error("[ai] cache write failed:", error);
+  }
+}
 
 async function lookupWord(word: string) {
   const lower = word.toLowerCase();
@@ -211,10 +264,35 @@ export async function buildMockStory(words: string[]): Promise<AiStory> {
   };
 }
 
-export async function generateSentence(word: string, book?: string): Promise<AiSentence> {
+export async function generateSentence(
+  word: string,
+  book?: string,
+  opts: { fresh?: boolean } = {},
+): Promise<AiSentence> {
+  const lower = word.trim().toLowerCase();
+  const cacheKey = `sentence:${lower}`;
+
+  if (!opts.fresh) {
+    const cached = await readCache(cacheKey);
+    if (cached && cached.sentence) {
+      return {
+        word,
+        sentence: String(cached.sentence ?? ""),
+        translation: String(cached.translation ?? ""),
+        collocations: Array.isArray(cached.collocations)
+          ? cached.collocations.map(String).slice(0, 4)
+          : [],
+        tip: String(cached.tip ?? ""),
+        mock: false,
+        cached: true,
+      };
+    }
+  }
+
   if (!aiConfigured()) return buildMockSentence(word);
+
   try {
-    const entry = await lookupWord(word);
+    const entry = await lookupWord(lower);
     const context = entry
       ? `词性：${entry.pos}；释义：${entry.meaning}；词根：${entry.roots}`
       : `目标词：${word}（${book ?? "CET"} 词汇）`;
@@ -225,14 +303,15 @@ export async function generateSentence(word: string, book?: string): Promise<AiS
       `${context}\n目标词：${word}`,
       SENTENCE_TOOL,
     );
-    return {
-      word,
+    const payload = {
       sentence: String(data.sentence ?? "").trim() || (await buildMockSentence(word)).sentence,
       translation: String(data.translation ?? "").trim(),
       collocations: Array.isArray(data.collocations) ? data.collocations.map(String).slice(0, 4) : [],
       tip: String(data.tip ?? "").trim(),
-      mock: false,
     };
+    // Only persist a real model answer — never the built-in fallback text.
+    if (payload.translation) await writeCache(cacheKey, "sentence", payload);
+    return { word, ...payload, mock: false, cached: false };
   } catch (error) {
     console.error("[ai] generateSentence failed, falling back to built-in example:", error);
     return buildMockSentence(word);

@@ -8,6 +8,8 @@ export const maxDuration = 60;
 const schema = z.object({
   word: z.string().trim().min(1).max(48),
   book: z.string().max(24).optional(),
+  /** ask for a brand-new sentence instead of the cached one */
+  fresh: z.boolean().optional(),
 });
 
 export async function POST(request: Request) {
@@ -21,7 +23,9 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "缺少单词参数" }, { status: 400 });
   }
-  const result = await generateSentence(parsed.data.word, parsed.data.book);
+  const result = await generateSentence(parsed.data.word, parsed.data.book, {
+    fresh: parsed.data.fresh === true,
+  });
   return NextResponse.json({ ...result, configured: aiConfigured() });
 }
 
