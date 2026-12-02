@@ -958,7 +958,8 @@ const BANKED_CLOZE_TOOL = {
       title: { type: "string", description: "英文标题，不超过 10 个词" },
       passage: {
         type: "string",
-        description: "约 200 个英文单词的短文，10 个空用 [1] … [10] 标记，难度贴近 CET-6 选词填空",
+        description:
+          "约 200 个英文单词的短文，难度贴近 CET-6 选词填空。正文中必须恰好出现 10 个空标记 [1] … [10]，每个编号只出现一次",
       },
       wordBank: {
         type: "array",
@@ -1008,9 +1009,11 @@ export async function generateBankedCloze(
     schema: BankedClozeSchema,
     produce: async () => {
       const raw = await chatStructured(
-        "你是一名中国大学英语四六级命题老师。请生成一篇选词填空：passage 约 200 个英文单词，" +
-          "10 个空分别标记为 [1] 到 [10]；wordBank 正好 15 个选项，label 依次为 A 到 O；" +
-          "answers 正好 10 条，对应每个空格的正确选项、词性判断依据和语境解释。" +
+        "你是一名中国大学英语四六级命题老师。请生成一篇选词填空：passage 约 200 个英文单词。" +
+          "短文正文里必须恰好出现 10 个空标记，[1] 到 [10] 各出现一次、不多不少，直接嵌在被挖空的词的位置上" +
+          "（例如 The findings were [1] by later studies.），不要用下划线、括号或空格代替。" +
+          "wordBank 正好 15 个选项，label 依次为 A 到 O；answers 正好 10 条，index 从 1 到 10 各一条，" +
+          "对应每个空格的正确选项、词性判断依据和语境解释。" +
           "干扰项必须与正确答案同词性且语义上有迷惑性，但语法上不成立。",
         `难度：${book ?? "CET4"}。主题在科技、教育、社会、环境、文化中任选一个。`,
         BANKED_CLOZE_TOOL,
