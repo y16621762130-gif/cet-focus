@@ -309,6 +309,12 @@ async function chatStructured(
     const args = call && call.type === "function" ? call.function.arguments : "";
     const parsed = args ? extractJson(args) : null;
     if (parsed && Object.keys(parsed).length > 0) return unwrapSingleWrapper(parsed);
+    // A model can "call" the tool with empty or malformed arguments and still
+    // finish normally. That is not an exception, so it used to slide into the
+    // JSON fallback without leaving a trace.
+    console.warn(
+      `[ai] tool call "${tool.name}" returned no usable arguments (${args ? args.slice(0, 120) : "empty"}), falling back to plain JSON`,
+    );
   } catch (error) {
     const reason = classifyAiError(error);
     if (reason === "auth_error" || reason === "quota_or_rate_limit" || reason === "timeout") {
@@ -318,7 +324,14 @@ async function chatStructured(
     }
     console.error("[ai] tool-call structured output failed, retrying as plain JSON:", error);
   }
-  return chatJSON(system, user, false, maxTokens, timeoutMs, reasoningEffort);
+  // Plain JSON mode carries no schema, so models are free to rename or drop
+  // fields. Restate the required names — the tool definition cannot help here.
+  const required = (tool.parameters as { required?: unknown }).required;
+  const hint =
+    Array.isArray(required) && required.length > 0
+      ? `\n只输出一个 JSON 对象，不要 markdown 代码块；必须包含这些字段，名称完全一致：${required.join(", ")}。`
+      : "";
+  return chatJSON(`${system}${hint}`, user, false, maxTokens, timeoutMs, reasoningEffort);
 }
 
 // -------------------------------------------------------------------- caching
