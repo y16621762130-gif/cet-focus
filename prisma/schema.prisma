@@ -117,10 +117,10 @@ model StudyLog {
 /// is only ever paid for once. Keyed by kind + word (+ book), not by user.
 model AiCache {
   id        String   @id @default(cuid())
-  /// e.g. "sentence:cet4:abandon"
-  key       String   @unique
-  /// "sentence" | "story"
-  kind      String
+  /// e.g. "sentence:CET4:abandon"
+  cacheKey  String   @unique
+  /// "sentence" | "story" | "translate" | ...
+  kind      String   @default("")
   /// JSON payload of the generated content
   payload   String
   model     String   @default("")

@@ -18,28 +18,43 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useSpeech } from "@/hooks/useSpeech";
 import { splitHighlight, cn } from "@/lib/utils";
+import { AiFallbackNotice } from "@/components/ai/AiFallbackNotice";
+import { TranslateLab } from "@/components/ai/TranslateLab";
+import { BankedClozeLab } from "@/components/ai/BankedClozeLab";
+import { AnalyzeLab } from "@/components/ai/AnalyzeLab";
+import type { AiMeta } from "@/lib/types";
 
-type AiSentence = {
+type AiSentence = AiMeta & {
   word: string;
   sentence: string;
   translation: string;
   collocations: string[];
   tip: string;
-  mock: boolean;
+  secondaryMeaning?: string;
+  confusables?: { word: string; meaning: string; diff: string }[];
 };
 
-type AiStory = {
+type AiStory = AiMeta & {
   words: string[];
   title: string;
   story: string;
   translation: string;
-  mock: boolean;
 };
+
+const TABS = [
+  ["sentence", "单词造句"],
+  ["story", "生词故事"],
+  ["translate", "汉译英"],
+  ["cloze", "选词填空"],
+  ["analyze", "长难句"],
+] as const;
+
+type TabKey = (typeof TABS)[number][0];
 
 export default function LabPage() {
   const { progress, wordsByBook, settings } = useAppStore();
   const { speak } = useSpeech(settings.accent);
-  const [tab, setTab] = useState<"sentence" | "story">("sentence");
+  const [tab, setTab] = useState<TabKey>("sentence");
   const [configured, setConfigured] = useState<boolean | null>(null);
 
   const notebookWords = useMemo(
@@ -98,18 +113,14 @@ export default function LabPage() {
           </div>
         )}
 
-        <div className="mt-4 flex items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950/50 p-1">
-          {(
-            [
-              ["sentence", "单词造句"],
-              ["story", "生词故事"],
-            ] as const
-          ).map(([key, label]) => (
+        <div className="mt-4 flex items-center gap-1 overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950/50 p-1">
+          {TABS.map(([key, label]) => (
             <button
               key={key}
               onClick={() => setTab(key)}
               className={cn(
-                "flex-1 rounded-lg px-3 py-2 text-xs transition-colors",
+                "flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-xs transition-colors",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
                 tab === key ? "bg-brand/15 text-brand-soft" : "text-zinc-400 hover:text-ink",
               )}
             >
@@ -119,11 +130,15 @@ export default function LabPage() {
         </div>
       </div>
 
-      {tab === "sentence" ? (
+      {tab === "sentence" && (
         <SentenceLab notebookWords={notebookWords} allWords={wordsByBook} speak={speak} />
-      ) : (
+      )}
+      {tab === "story" && (
         <StoryLab pool={Array.from(new Set([...notebookWords, ...recentWords]))} speak={speak} />
       )}
+      {tab === "translate" && <TranslateLab book={settings.book} targetWords={notebookWords} />}
+      {tab === "cloze" && <BankedClozeLab book={settings.book} />}
+      {tab === "analyze" && <AnalyzeLab speak={speak} />}
     </div>
   );
 }
@@ -150,7 +165,7 @@ function SentenceLab({
     return Array.from(set).slice(0, 24);
   }, [notebookWords, allWords]);
 
-  const generate = async (target?: string) => {
+  const generate = async (target?: string, refresh = false) => {
     const w = (target ?? word).trim();
     if (!w) {
       setError("请输入要造句的单词");
@@ -163,10 +178,10 @@ function SentenceLab({
       const res = await fetch("/api/ai/sentence", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ word: w }),
+        body: JSON.stringify({ word: w, refresh }),
       });
       const json = (await res.json()) as AiSentence & { error?: string };
-      if (!res.ok) throw new Error(json.error ?? "生成失败");
+      if (!res.ok && !json.sentence) throw new Error(json.error ?? "生成失败");
       setData(json);
     } catch (e) {
       setError(e instanceof Error ? e.message : "生成失败");
@@ -247,12 +262,36 @@ function SentenceLab({
                 ))}
               </div>
             )}
+            {data.secondaryMeaning && data.secondaryMeaning.trim().length > 0 && (
+              <div className="rounded-xl border border-sky-400/20 bg-sky-400/5 p-3">
+                <p className="mb-1 text-[11px] text-sky-300">另一个意思</p>
+                <p className="text-xs leading-relaxed text-zinc-400">{data.secondaryMeaning}</p>
+              </div>
+            )}
+
+            {(data.confusables?.length ?? 0) > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-[11px] uppercase tracking-wider text-zinc-400">易混词辨析</p>
+                {data.confusables?.map((c) => (
+                  <div key={c.word} className="rounded-xl border border-zinc-800 bg-card/50 p-3">
+                    <p className="text-xs text-ink">
+                      <span className="font-mono font-medium">{c.word}</span>
+                      <span className="ml-2 text-zinc-400">{c.meaning}</span>
+                    </p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">{c.diff}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {data.tip && <p className="text-[11px] leading-relaxed text-zinc-400">{data.tip}</p>}
+
+            <AiFallbackNotice meta={data} />
+
             <div className="flex items-center gap-2">
-              <Button size="sm" variant="secondary" onClick={() => void generate()}>
+              <Button size="sm" variant="secondary" onClick={() => void generate(undefined, true)}>
                 <RefreshCw className="h-3.5 w-3.5" /> 再生成一句
               </Button>
-              {data.mock && <span className="text-[11px] text-zinc-400">内置示例内容</span>}
             </div>
           </div>
         )}
@@ -275,7 +314,7 @@ function StoryLab({ pool, speak }: { pool: string[]; speak: (text: string) => vo
     });
   };
 
-  const generate = async () => {
+  const generate = async (refresh = false) => {
     if (selected.length < 5) {
       setError("请至少选择 5 个单词");
       return;
@@ -286,10 +325,10 @@ function StoryLab({ pool, speak }: { pool: string[]; speak: (text: string) => vo
       const res = await fetch("/api/ai/story", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ words: selected }),
+        body: JSON.stringify({ words: selected, refresh }),
       });
       const json = (await res.json()) as AiStory & { error?: string };
-      if (!res.ok) throw new Error(json.error ?? "生成失败");
+      if (!res.ok && !json.story) throw new Error(json.error ?? "生成失败");
       setData(json);
     } catch (e) {
       setError(e instanceof Error ? e.message : "生成失败");
@@ -400,11 +439,12 @@ function StoryLab({ pool, speak }: { pool: string[]; speak: (text: string) => vo
                 <p className="mt-1 text-xs leading-relaxed text-zinc-400">{data.translation}</p>
               </div>
             )}
+            <AiFallbackNotice meta={data} />
+
             <div className="flex items-center gap-2">
-              <Button size="sm" variant="secondary" onClick={() => void generate()}>
+              <Button size="sm" variant="secondary" onClick={() => void generate(true)}>
                 <RefreshCw className="h-3.5 w-3.5" /> 换一个故事
               </Button>
-              {data.mock && <span className="text-[11px] text-zinc-400">内置示例内容</span>}
             </div>
           </CardContent>
         </Card>

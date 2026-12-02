@@ -24,7 +24,8 @@ npm run dev      # http://localhost:3000
 npm run build        # 生产构建
 npm run start        # 运行生产构建
 npm run typecheck    # tsc --noEmit
-npm test             # SRS / CSV 解析单元测试（vitest）
+npm run lint         # ESLint（next/core-web-vitals）
+npm test             # 单元测试（vitest）：SRS / CSV / 刷题 / AI 降级引擎
 npx prisma studio    # 查看云端数据
 ```
 
@@ -44,24 +45,67 @@ npx prisma studio    # 查看云端数据
 | `AI_MODEL` | 模型名 | `gpt-4o-mini` |
 | `AI_REASONING_EFFORT` | 可选，思考型模型的推理强度；`low` 可显著降低首字延迟 | 空（不发送） |
 
-未配置 `AI_API_KEY` 时，AI 实验室会展示提示条并返回**基于内置词库的高质量示例响应**（真实例句 + 翻译 + 词根提示），所有交互闭环可用。
+### 全链路降级：没有 Key 也能用
 
-### AI 例句：按需生成 + 服务端缓存
+**任何 `/api/ai/*` 都不会返回 5xx。** 未配置 Key、密钥失效、额度耗尽、超时、模型返回畸形数据、或单 IP 请求过密——全部平滑降级到本地引擎，返回可用内容并附带来源标记：
 
-词库里只有 130 个精编词自带例句，其余约 4800 个批量词是**按需生成**的：在卡片上点 ✨ 打开「AI 助记」时才调用模型，生成的例句、翻译、搭配和写作提示会写入 `AiCache` 表。
+```json
+{ "mock": true, "cached": false, "configured": false, "fallbackReason": "unconfigured" }
+```
 
-- 缓存键是 `sentence:<单词>`，与用户无关 —— **同一个词全局只生成一次**，之后所有学习者的请求都直接命中缓存。
+| `fallbackReason` | 触发条件 | 行为 |
+| --- | --- | --- |
+| `null` | 正常 | 模型返回，已过 zod 校验 |
+| `unconfigured` | 未设置 `AI_API_KEY` | 本地引擎 |
+| `auth_error` | 401 / 403 | 本地引擎 + **熔断 60 秒** |
+| `quota_or_rate_limit` | 402 / 429 | 本地引擎 + **熔断 60 秒** |
+| `timeout` | 上游超时 | 本地引擎 + 熔断 |
+| `upstream_error` | 其他上游错误，或返回内容不合 schema | 本地引擎 |
+| `client_rate_limit` | 单 IP 超过 15 次/分钟 | 本地引擎 + `Retry-After` 响应头 |
+
+设计取舍：
+
+- **限流不下 429**：超过频率也只是降级成离线结果，学习者在会话中途不会撞到错误页。
+- **短熔断**：401/402/403/429 之后 60 秒内不再打上游——这类错误不会自己好，重试只会让人白等 45 秒超时。
+- **zod 校验**：模型输出先过 schema，字段缺失或类型不符同样记为 `upstream_error` 并降级，畸形数据不会流到界面。
+- **缓存优先**：命中 `AiCache` 时 `cached: true`，即使上游正处于熔断期也照常返回。
+
+本地引擎不是占位文本，是真的能用的兜底：
+
+| 功能 | 降级内容 |
+| --- | --- |
+| 单词造句 | 内置词库真实例句（无例句的词用模板 + 释义），+ **Levenshtein 形近词辨析** |
+| 汉译英 | **8 套内置题库**按主题/薄弱词检索 + 本地 15 分制批改（长度、词数覆盖、句首大写、句末标点、there be / people is / information(s) 等中式错误、可升级表达） |
+| 选词填空 | **3 套完整 15 选 10**（含逐题词性依据与语境解析） |
+| 长难句 | 按标点与引导词切分、标注从句角色、逐词直译、词形归并后挑核心词 |
+| 词单补全 / 文章提词 | 内置词库匹配，缺释义的词标记「待补充」 |
+| 顽固错题换题 | 用该词自己的例句挖空，配同词性干扰项 |
+
+### AI 服务端缓存
+
+词库里只有 130 个精编词自带例句，其余约 4800 个批量词是**按需生成**的：在卡片上点 ✨ 打开「AI 助记」时才调用模型，生成的例句、翻译、搭配、次要义项和易混词辨析会写入 `AiCache` 表。
+
+- 缓存键形如 `sentence:CET4:abandon`（`<kind>:<词书>:<词>`），与用户无关 —— **同一个词全局只生成一次**，之后所有学习者的请求都直接命中缓存。其余接口用内容哈希做键（如 `translate:grade:<hash>`），同一份译文重复批改不再计费。
 - 实测延迟：首次生成约 6 秒（`deepseek-v4.1-flash` + `reasoning_effort=low`），缓存命中约 10 毫秒。
 - 副作用：学习者实际用到的词才会产生费用，一天学 20 个词就是 20 次调用，远低于批量预生成。
-- `AiCache.hits` 记录每个词被缓存命中的次数，便于观察哪些词最常被查。
-- 需要"换一个例句"时前端传 `fresh: true` 绕过缓存重新生成，并覆盖该词的缓存记录。
+- 只有**模型真实产出**才写缓存，降级内容永不落盘 —— 否则一次故障就会把占位文本永久固化。
+- `AiCache.hits` 记录每个键被命中的次数，便于观察哪些词最常被查。
+- "换一个例句"时前端传 `refresh: true` 绕过缓存重新生成并覆盖旧记录。
 
 如果希望**提前预热**缓存（例如让新部署的服务器上常用词一打开就有例句），可以跑批量脚本见下方「词库构成」。
 
-> **升级已有部署时**：`AiCache` 是新增表，服务器上必须执行一次 `npx prisma db push`
-> （`deploy.sh` 已包含该步骤）。跳过它不会报错，但缓存读写会全部失败并回落到实时生成——
+> **升级已有部署必须跑 `npx prisma db push`**（`deploy.sh` 已包含）。`AiCache` 是较新加入的表，
+> 且缓存键字段由 `key` 改名为 `cacheKey`；跳过它不会报错，但缓存读写会全部失败并回落到实时生成——
 > 功能看着正常，只是每个词的例句每次都要重新调用模型（约 6 秒 + 每次计费）。
-> 部署细节见 [DEPLOY.md](./DEPLOY.md)。
+>
+> 从旧版本升级且表里已有缓存行时，`db push` 会因为「给已有表加非空列」被拒绝，先清空这张表：
+>
+> ```bash
+> node -e "const{PrismaClient}=require('@prisma/client');const p=new PrismaClient();p.\$executeRawUnsafe('DELETE FROM \"AiCache\"').then(()=>p.\$disconnect())"
+> npx prisma db push
+> ```
+>
+> 丢掉的只是纯缓存，代价是几个词重新生成一次。部署细节见 [DEPLOY.md](./DEPLOY.md)。
 
 **切换到 PostgreSQL**：把 `prisma/schema.prisma` 的 `provider` 改为 `postgresql`，设置 `DATABASE_URL`，再执行 `npx prisma db push` 即可（Schema 未使用任何 SQLite 专属特性，Json 字段统一以字符串存储）。
 
@@ -75,7 +119,7 @@ npx prisma studio    # 查看云端数据
 | 刷题巩固 | `/learn/quiz` | 四选一词义速测 + 真题风格语境填空，即时解析、答错入错题本并降低熟悉度 |
 | 生词/错题本 | `/notebook` | 自动收录 + 收藏、按错误次数筛选、三种模式专项复习入口、CSV 导出 |
 | 词书与设置 | `/decks` | 切换 CET-4/CET-6、每日新词/复习上限、发音口音、音效、CSV/TXT 导入、账号与同步 |
-| AI 助记实验室 | `/lab` | 单词实时造句（例句/翻译/搭配/写作提示）、5~10 个生词串联故事（高亮 + 中文对照 + 朗读） |
+| AI 助记实验室 | `/lab` | 5 个面板：单词造句（例句/翻译/搭配/写作提示/**次要义项 + 易混词辨析**）、生词串联故事、**汉译英 15 分制批改**、**选词填空 15 选 10**、**长难句精读** |
 
 ### 键盘快捷键
 
@@ -102,8 +146,14 @@ src/
     api/auth/*         注册 / 登录 / 登出 / 会话（JWT + bcrypt，httpOnly Cookie）
     api/words          词库拉取（数据库不可用时返回空数组，前端自动回退内置数据）
     api/sync           双向同步（Last-Write-Wins，按 updatedAt 合并）
-    api/ai/sentence    单词造句（OpenAI 兼容 SDK，未配置则返回内置示例）
-    api/ai/story       生词串联故事
+    api/ai/sentence          单词造句（例句 + 次要义项 + 形近词辨析）
+    api/ai/story             生词串联故事
+    api/ai/translate         汉译英出题 / 15 分制批改（action: prompt | grade）
+    api/ai/banked-cloze      选词填空 15 选 10
+    api/ai/analyze-sentence  长难句精读拆解
+    api/ai/enrich            词单补全 / 文章提词（mode: words | article）
+    api/ai/quiz-variant      顽固错题换一道新语境题
+    api/ai/_guard.ts         六个接口共用的限流门与降级响应头
   components/          shell(侧边栏/底栏/顶栏) · study(卡片/评分/拼写/刷题) · ui(基础组件)
   hooks/               useStudySession · useStudyQueue · useSpeech · useKeySound · useHotkeys
   lib/
@@ -112,10 +162,12 @@ src/
     db/repo.ts         本地仓储层（进度、生词本、词书、日志、设置）
     db/bootstrap.ts    词库装载：本地缓存 → 服务端 → 打包内置数据
     csv.ts             CSV/TXT 解析（引号、表头、去重、错误行）
-    ai.ts              大模型调用 + 内置 Mock 生成器
+    ai.ts              模型调用编排：缓存 → 熔断 → 调用 → zod 校验 → 降级（唯一入口 runWithFallback）
+    ai-fallback.ts     本地降级引擎：翻译题库 + 本地批改、选词填空题库、长难句拆解、Levenshtein 形近词、词形归并、挖空变式
+    rate-limit.ts      进程内滑动窗口限流（无依赖，单进程足够）
     sync.ts            客户端同步编排
   store/app.ts         Zustand 全局状态（设置、词库、进度、同步状态）
-tests/                 srs.test.ts · csv.test.ts
+tests/                 srs.test.ts · csv.test.ts · quiz.test.ts · ai-fallback.test.ts
 ```
 
 ### 词库构成
@@ -159,5 +211,5 @@ node scripts/enrich-words.mjs --book CET4 --limit 40
 ## 已验证
 
 - `npm run build` 零报错、`tsc --noEmit` 零报错
-- `npm test`：SRS 算法 14 项断言 + CSV 解析 6 项断言全部通过
+- `npm run lint` 零警告零错误；`npm test`：60 项断言全部通过（SRS 14 · CSV 6 · 刷题 6 · AI 降级引擎 34）
 - 浏览器实测：卡片/拼写/刷题三模式评分与错题回流、自定义词书导入与复习、AI 示例与故事、游客 → 注册/登录 → 云端合并 → 清空本地后自动恢复、移动端 375px 无横向溢出

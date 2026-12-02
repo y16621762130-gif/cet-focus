@@ -116,6 +116,33 @@ export type SessionUser = {
   name: string | null;
 };
 
+/**
+ * Why a `/api/ai/*` response fell back to its offline engine.
+ * `null` (or absent) means the model answered normally.
+ */
+export type AiFallbackReason =
+  | "unconfigured"
+  | "auth_error"
+  | "quota_or_rate_limit"
+  | "timeout"
+  | "upstream_error"
+  | "client_rate_limit";
+
+/**
+ * Every AI response carries this metadata so the UI can tell the learner —
+ * honestly — whether they are looking at model output, a cached answer, or the
+ * built-in offline engine, and why.
+ */
+export type AiMeta = {
+  /** true when the payload came from the local fallback engine */
+  mock: boolean;
+  /** true when a previously generated payload was served from AiCache */
+  cached?: boolean;
+  /** whether AI_API_KEY is present at all */
+  configured: boolean;
+  fallbackReason?: AiFallbackReason | null;
+};
+
 export function progressKey(book: string, word: string): string {
   return `${book}:${word.toLowerCase()}`;
 }

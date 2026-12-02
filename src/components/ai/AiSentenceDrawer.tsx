@@ -1,21 +1,25 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, RefreshCw, Sparkles, Volume2, Info } from "lucide-react";
+import { GitCompareArrows, Info, Layers, Loader2, RefreshCw, Volume2 } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useSpeech } from "@/hooks/useSpeech";
 import { useAppStore } from "@/store/app";
+import { AiCacheBadge, AiFallbackNotice } from "./AiFallbackNotice";
+import type { AiMeta } from "@/lib/types";
 
-type AiSentence = {
+type Confusable = { word: string; meaning: string; diff: string };
+
+type AiSentence = AiMeta & {
   word: string;
   sentence: string;
   translation: string;
   collocations: string[];
   tip: string;
-  mock: boolean;
-  configured?: boolean;
+  secondaryMeaning?: string;
+  confusables?: Confusable[];
 };
 
 export function AiSentenceDrawer({
@@ -35,25 +39,28 @@ export function AiSentenceDrawer({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async (fresh = false) => {
-    if (!word) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/ai/sentence", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ word, book, fresh }),
-      });
-      const json = (await res.json()) as AiSentence & { error?: string };
-      if (!res.ok) throw new Error(json.error ?? "生成失败");
-      setData(json);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "生成失败");
-    } finally {
-      setLoading(false);
-    }
-  }, [word, book]);
+  const load = useCallback(
+    async (refresh = false) => {
+      if (!word) return;
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await fetch("/api/ai/sentence", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ word, book, refresh }),
+        });
+        const json = (await res.json()) as AiSentence & { error?: string };
+        if (!res.ok && !json.sentence) throw new Error(json.error ?? "生成失败");
+        setData(json);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "生成失败");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [word, book],
+  );
 
   useEffect(() => {
     if (open && word) void load();
@@ -100,16 +107,51 @@ export function AiSentenceDrawer({
               <p className="mt-3 border-t border-zinc-800/70 pt-3 text-xs leading-relaxed text-zinc-400">
                 {data.translation}
               </p>
+              <div className="mt-2 flex justify-end">
+                <AiCacheBadge meta={data} />
+              </div>
             </div>
 
-            {data.collocations.length > 0 && (
+            {(data.collocations?.length ?? 0) > 0 && (
               <div>
                 <p className="mb-2 text-[11px] uppercase tracking-wider text-zinc-400">高频搭配</p>
                 <div className="flex flex-wrap gap-2">
-                  {data.collocations.map((c) => (
+                  {data.collocations?.map((c) => (
                     <Badge key={c} tone="brand">
                       {c}
                     </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {data.secondaryMeaning && data.secondaryMeaning.trim().length > 0 && (
+              <div className="rounded-xl border border-sky-400/20 bg-sky-400/5 p-3">
+                <p className="mb-1 flex items-center gap-1 text-[11px] text-sky-300">
+                  <Layers className="h-3 w-3" /> 另一个意思
+                </p>
+                <p className="text-xs leading-relaxed text-zinc-400">{data.secondaryMeaning}</p>
+              </div>
+            )}
+
+            {data.confusables && data.confusables.length > 0 && (
+              <div>
+                <p className="mb-2 flex items-center gap-1 text-[11px] uppercase tracking-wider text-zinc-400">
+                  <GitCompareArrows className="h-3 w-3" /> 易混词辨析
+                </p>
+                <div className="space-y-2">
+                  {data.confusables.map((c) => (
+                    <div
+                      key={c.word}
+                      className="rounded-xl border border-zinc-800 bg-card/50 p-3"
+                    >
+                      <p className="text-xs text-ink">
+                        <span className="font-medium">{c.word}</span>
+                        <span className="ml-2 text-zinc-400">{c.meaning}</span>
+                        <span className="ml-2 text-[11px] text-zinc-400">vs {word}</span>
+                      </p>
+                      <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">{c.diff}</p>
+                    </div>
                   ))}
                 </div>
               </div>
@@ -124,19 +166,7 @@ export function AiSentenceDrawer({
               </div>
             )}
 
-            {data.mock && (
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 text-[11px] leading-relaxed text-zinc-400">
-                <p className="flex items-center gap-1 text-zinc-400">
-                  <Sparkles className="h-3 w-3" /> 当前为内置示例内容
-                </p>
-                <p className="mt-1">
-                  配置 <code className="rounded bg-zinc-900 px-1 text-zinc-300">AI_API_KEY</code>、
-                  <code className="rounded bg-zinc-900 px-1 text-zinc-300">AI_BASE_URL</code>、
-                  <code className="rounded bg-zinc-900 px-1 text-zinc-300">AI_MODEL</code>{" "}
-                  后即可获得大模型实时生成的例句与解析（兼容 OpenAI / DeepSeek / Claude 等接口）。
-                </p>
-              </div>
-            )}
+            <AiFallbackNotice meta={data} />
 
             <Button variant="secondary" className="w-full" onClick={() => void load(true)}>
               <RefreshCw className="h-4 w-4" /> 换一个例句

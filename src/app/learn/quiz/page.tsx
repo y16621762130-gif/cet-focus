@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { ArrowRight, BookOpenCheck, Check, X, Zap } from "lucide-react";
+import { ArrowRight, BookOpenCheck, Check, Loader2, Sparkles, X, Zap } from "lucide-react";
+import { toast } from "sonner";
+import { AiFallbackNotice } from "@/components/ai/AiFallbackNotice";
+import type { AiMeta } from "@/lib/types";
+import type { QuizQuestion } from "@/lib/quiz";
 import { useAppStore } from "@/store/app";
 import { useStudyQueue } from "@/hooks/useStudyQueue";
 import { useStudySession } from "@/hooks/useStudySession";
@@ -36,6 +40,10 @@ export default function QuizPage() {
   const startedRef = useRef(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [answeredCount, setAnsweredCount] = useState(0);
+  /** an AI-written replacement question for a word the learner keeps missing */
+  const [variant, setVariant] = useState<QuizQuestion | null>(null);
+  const [variantLoading, setVariantLoading] = useState(false);
+  const [variantMeta, setVariantMeta] = useState<AiMeta | null>(null);
 
   useEffect(() => {
     if (!ready || !queue.resolved || startedRef.current) return;
@@ -55,6 +63,57 @@ export default function QuizPage() {
       sessionPool.length >= 4 ? queue.entries : (wordsByBook[current.book] ?? queue.entries);
     return buildQuestion(current, pool, type);
   }, [current, queue.entries, answeredCount, wordsByBook]);
+
+  const shown = variant ?? question;
+
+  // A new card invalidates any AI variant loaded for the previous one.
+  useEffect(() => {
+    setVariant(null);
+    setVariantMeta(null);
+  }, [current?.word, answeredCount]);
+
+  const wrongCount = current
+    ? (progress[`${current.book}:${current.word.toLowerCase()}`]?.wrongCount ?? 0)
+    : 0;
+
+  const loadVariant = useCallback(async () => {
+    if (!current) return;
+    setVariantLoading(true);
+    try {
+      const res = await fetch("/api/ai/quiz-variant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          word: current.word,
+          book: current.book,
+          oldSentence: current.exampleEn,
+        }),
+      });
+      const json = (await res.json()) as {
+        sentence?: string;
+        answer?: string;
+        options?: string[];
+        explanation?: string;
+        error?: string;
+      } & AiMeta;
+      if (!res.ok || !json.options || !json.sentence) {
+        throw new Error(json.error ?? "换题失败");
+      }
+      setVariant({
+        type: "cloze",
+        prompt: json.sentence,
+        hint: "AI 新语境题",
+        options: json.options.map((o) => ({ key: o, label: o })),
+        answer: json.answer ?? current.word,
+        explanation: json.explanation ?? "",
+      });
+      setVariantMeta(json);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "换题失败");
+    } finally {
+      setVariantLoading(false);
+    }
+  }, [current]);
 
   const choose = useCallback(
     (option: string) => {
@@ -83,14 +142,14 @@ export default function QuizPage() {
 
   useHotkeys(
     {
-      a: () => question && choose(question.options[0]?.key ?? ""),
-      b: () => question && choose(question.options[1]?.key ?? ""),
-      c: () => question && choose(question.options[2]?.key ?? ""),
-      d: () => question && choose(question.options[3]?.key ?? ""),
-      "1": () => question && choose(question.options[0]?.key ?? ""),
-      "2": () => question && choose(question.options[1]?.key ?? ""),
-      "3": () => question && choose(question.options[2]?.key ?? ""),
-      "4": () => question && choose(question.options[3]?.key ?? ""),
+      a: () => shown && choose(shown.options[0]?.key ?? ""),
+      b: () => shown && choose(shown.options[1]?.key ?? ""),
+      c: () => shown && choose(shown.options[2]?.key ?? ""),
+      d: () => shown && choose(shown.options[3]?.key ?? ""),
+      "1": () => shown && choose(shown.options[0]?.key ?? ""),
+      "2": () => shown && choose(shown.options[1]?.key ?? ""),
+      "3": () => shown && choose(shown.options[2]?.key ?? ""),
+      "4": () => shown && choose(shown.options[3]?.key ?? ""),
       enter: next,
       space: next,
     },
@@ -179,11 +238,11 @@ export default function QuizPage() {
             <span className="kbd ml-1">Enter</span>
           </Button>
         </motion.div>
-      ) : question ? (
+      ) : shown ? (
         <div className="surface-card p-6">
           <div className="flex items-center justify-between">
-            <Badge tone={question.type === "cloze" ? "sky" : "brand"}>
-              {question.type === "cloze" ? (
+            <Badge tone={shown.type === "cloze" ? "sky" : "brand"}>
+              {shown.type === "cloze" ? (
                 <>
                   <BookOpenCheck className="h-3 w-3" /> 真题语境填空
                 </>
@@ -193,31 +252,31 @@ export default function QuizPage() {
                 </>
               )}
             </Badge>
-            {current && progress[`${current.book}:${current.word.toLowerCase()}`]?.wrongCount ? (
-              <span className="text-[11px] text-rose-300">
-                错 {progress[`${current.book}:${current.word.toLowerCase()}`]?.wrongCount} 次
-              </span>
+            {wrongCount > 0 ? (
+              <span className="text-[11px] text-rose-300">错 {wrongCount} 次</span>
             ) : null}
           </div>
 
           <div className="mt-6">
-            {question.type === "cloze" ? (
-              <p className="text-base leading-loose text-ink sm:text-lg">{question.prompt}</p>
+            {shown.type === "cloze" ? (
+              <p className="text-base leading-loose text-ink sm:text-lg">{shown.prompt}</p>
             ) : (
               <div className="text-center">
                 <p className="font-mono text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-                  {question.prompt}
+                  {shown.prompt}
                 </p>
-                <p className="mt-2 text-xs text-zinc-500">{question.hint}</p>
+                <p className="mt-2 text-xs text-zinc-400">{shown.hint}</p>
               </div>
             )}
-            {question.type === "cloze" && (
-              <p className="mt-2 text-[11px] text-zinc-400">{question.hint} · 来自四六级真题风格语料</p>
+            {shown.type === "cloze" && (
+              <p className="mt-2 text-[11px] text-zinc-400">
+                {shown.hint} · {variant ? "由 AI 换题生成" : "来自四六级真题风格语料"}
+              </p>
             )}
           </div>
 
-          <div className="mt-6 grid gap-2">
-            {question.options.map((opt, i) => (
+          <div className="mt-4 grid gap-2">
+            {shown.options.map((opt, i) => (
               <button
                 key={opt.key + i}
                 onClick={() => choose(opt.key)}
@@ -230,6 +289,23 @@ export default function QuizPage() {
               </button>
             ))}
           </div>
+
+          {variantMeta && <AiFallbackNotice meta={variantMeta} className="mt-3" />}
+
+          {wrongCount > 0 && !variant && (
+            <button
+              onClick={() => void loadVariant()}
+              disabled={variantLoading}
+              className="focus-ring mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-zinc-700 py-2.5 text-[11px] text-zinc-400 transition-colors hover:border-brand/40 hover:text-brand-soft disabled:opacity-45"
+            >
+              {variantLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" />
+              )}
+              {variantLoading ? "正在换一道新语境题…" : "这个词总错？换一道新语境题"}
+            </button>
+          )}
         </div>
       ) : null}
 
