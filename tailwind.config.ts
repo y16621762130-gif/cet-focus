@@ -23,7 +23,7 @@ const config: Config = {
       },
       boxShadow: {
         focus: "0 0 0 1px rgba(99,102,241,0.35), 0 8px 40px -16px rgba(99,102,241,0.45)",
-        card: "0 1px 0 0 rgba(255,255,255,0.03) inset, 0 12px 40px -24px rgba(0,0,0,0.9)",
+        card: "0 1px 0 0 rgba(255,255,255,0.055) inset, 0 14px 44px -26px rgba(0,0,0,0.95)",
       },
       keyframes: {
         "fade-up": {

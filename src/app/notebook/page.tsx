@@ -109,7 +109,7 @@ export default function NotebookPage() {
             </Button>
           </Link>
         </div>
-        <p className="mt-2 text-[11px] text-zinc-600">
+        <p className="mt-2 text-[11px] text-zinc-400">
           {reviewable > 0
             ? `将以当前筛选结果（${reviewable} 个词）建立复习会话，同样计入 SRS。`
             : "还没有错词，去学习模式里标记几个吧。"}
@@ -140,7 +140,7 @@ export default function NotebookPage() {
           </div>
 
           <div className="relative min-w-[160px] flex-1">
-            <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-600" />
+            <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -174,7 +174,7 @@ export default function NotebookPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-sm text-ink">{entry.word}</span>
                     {entry.phoneticUS && (
-                      <span className="font-mono text-[11px] text-zinc-500">{entry.phoneticUS}</span>
+                      <span className="font-mono text-[11px] text-zinc-400">{entry.phoneticUS}</span>
                     )}
                     <Badge tone="default">{p.book}</Badge>
                     {p.wrongCount > 0 && <Badge tone="rose">错 {p.wrongCount}</Badge>}
@@ -183,7 +183,7 @@ export default function NotebookPage() {
                   </div>
                   <p className="mt-1 truncate text-xs text-zinc-400">{entry.meaning}</p>
                   {entry.exampleEn && (
-                    <p className="mt-0.5 truncate text-[11px] text-zinc-600">{entry.exampleEn}</p>
+                    <p className="mt-0.5 truncate text-[11px] text-zinc-400">{entry.exampleEn}</p>
                   )}
                 </div>
                 <div className="flex shrink-0 items-center gap-1">

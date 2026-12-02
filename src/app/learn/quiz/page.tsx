@@ -147,7 +147,7 @@ export default function QuizPage() {
                 </>
               )}
             </Badge>
-            <span className="text-[11px] text-zinc-500">
+            <span className="text-[11px] text-zinc-400">
               已加入{feedback.correct ? "复习队列" : "错题本"}
             </span>
           </div>
@@ -166,7 +166,7 @@ export default function QuizPage() {
           </div>
 
           <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-950/50 p-4">
-            <p className="text-[11px] uppercase tracking-wider text-zinc-500">解析</p>
+            <p className="text-[11px] uppercase tracking-wider text-zinc-400">解析</p>
             <p className="mt-1 text-xs leading-relaxed text-zinc-300">{feedback.explanation}</p>
             <div className="mt-3 border-t border-zinc-800/70 pt-3">
               <p className="text-sm text-ink">{feedback.entry.exampleEn}</p>
@@ -212,7 +212,7 @@ export default function QuizPage() {
               </div>
             )}
             {question.type === "cloze" && (
-              <p className="mt-2 text-[11px] text-zinc-500">{question.hint} · 来自四六级真题风格语料</p>
+              <p className="mt-2 text-[11px] text-zinc-400">{question.hint} · 来自四六级真题风格语料</p>
             )}
           </div>
 
@@ -233,7 +233,7 @@ export default function QuizPage() {
         </div>
       ) : null}
 
-      <p className="px-1 text-center text-[11px] text-zinc-600">
+      <p className="px-1 text-center text-[11px] text-zinc-400">
         答错自动进入错题本并降低 SRS 熟悉度 · 空格/Enter 进入下一题
       </p>
     </div>

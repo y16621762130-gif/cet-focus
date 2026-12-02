@@ -98,11 +98,11 @@ export function DeckImport({ onImported }: { onImported?: () => void }) {
             </Button>
           </div>
         </div>
-        {fileName && <p className="mt-2 text-[11px] text-zinc-500">当前文件：{fileName}</p>}
+        {fileName && <p className="mt-2 text-[11px] text-zinc-400">当前文件：{fileName}</p>}
       </div>
 
       <div>
-        <div className="mb-1.5 flex items-center gap-1.5 text-[11px] text-zinc-500">
+        <div className="mb-1.5 flex items-center gap-1.5 text-[11px] text-zinc-400">
           <ClipboardPaste className="h-3 w-3" /> 或直接粘贴内容
         </div>
         <Textarea
@@ -134,7 +134,7 @@ export function DeckImport({ onImported }: { onImported?: () => void }) {
 
           <div className="mt-2 max-h-40 overflow-y-auto">
             <table className="w-full text-left text-[11px]">
-              <thead className="text-zinc-600">
+              <thead className="text-zinc-500">
                 <tr>
                   <th className="py-1 font-normal">单词</th>
                   <th className="py-1 font-normal">释义</th>
@@ -146,13 +146,13 @@ export function DeckImport({ onImported }: { onImported?: () => void }) {
                   <tr key={r.word} className="border-t border-zinc-800/60">
                     <td className="py-1 font-mono text-ink">{r.word}</td>
                     <td className="py-1">{r.meaning}</td>
-                    <td className="truncate py-1 text-zinc-600">{r.example ?? "—"}</td>
+                    <td className="truncate py-1 text-zinc-500">{r.example ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
             {fresh.length > 30 && (
-              <p className="pt-2 text-[11px] text-zinc-600">还有 {fresh.length - 30} 条未展示…</p>
+              <p className="pt-2 text-[11px] text-zinc-400">还有 {fresh.length - 30} 条未展示…</p>
             )}
           </div>
 

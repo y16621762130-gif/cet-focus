@@ -22,7 +22,7 @@ export function AuthLayout({
 
       <Link
         href="/"
-        className="mb-6 inline-flex items-center gap-1.5 text-[11px] text-zinc-500 transition-colors hover:text-ink"
+        className="mb-6 inline-flex items-center gap-1.5 text-[11px] text-zinc-400 transition-colors hover:text-ink"
       >
         <ArrowLeft className="h-3.5 w-3.5" /> 返回应用
       </Link>
@@ -40,7 +40,7 @@ export function AuthLayout({
 
         <div className="mt-5 text-center text-xs text-zinc-500">{footer}</div>
 
-        <p className="mt-8 flex items-center justify-center gap-1.5 text-[11px] text-zinc-600">
+        <p className="mt-8 flex items-center justify-center gap-1.5 text-[11px] text-zinc-400">
           <ShieldCheck className="h-3 w-3" />
           游客模式无需注册，数据仅保存在本机 IndexedDB
         </p>

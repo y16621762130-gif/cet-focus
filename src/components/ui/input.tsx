@@ -8,7 +8,7 @@ export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttribute
     <input
       ref={ref}
       className={cn(
-        "h-11 w-full rounded-xl border border-zinc-800 bg-zinc-950/60 px-3.5 text-sm text-ink placeholder:text-zinc-600",
+        "h-11 w-full rounded-xl border border-zinc-800 bg-zinc-950/60 px-3.5 text-sm text-ink placeholder:text-zinc-500",
         "transition-colors focus:border-brand/60 focus:outline-none focus:ring-2 focus:ring-brand/20",
         className,
       )}
@@ -25,7 +25,7 @@ export const Textarea = React.forwardRef<
   <textarea
     ref={ref}
     className={cn(
-      "w-full rounded-xl border border-zinc-800 bg-zinc-950/60 p-3.5 text-sm text-ink placeholder:text-zinc-600",
+      "w-full rounded-xl border border-zinc-800 bg-zinc-950/60 p-3.5 text-sm text-ink placeholder:text-zinc-500",
       "transition-colors focus:border-brand/60 focus:outline-none focus:ring-2 focus:ring-brand/20",
       className,
     )}
@@ -45,7 +45,8 @@ export function Select({
   return (
     <select
       className={cn(
-        "h-10 appearance-none rounded-xl border border-zinc-800 bg-zinc-950/60 px-3 text-sm text-ink",
+        "h-10 appearance-none rounded-xl border border-zinc-800 bg-zinc-950/60 py-0 pl-3 pr-8 text-sm text-ink",
+        "select-chevron",
         "focus:border-brand/60 focus:outline-none focus:ring-2 focus:ring-brand/20",
         className,
       )}

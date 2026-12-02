@@ -25,7 +25,7 @@ export function Sidebar() {
         </div>
         <div className="leading-tight">
           <p className="text-sm font-semibold tracking-tight text-ink">CET Focus</p>
-          <p className="text-[11px] text-zinc-500">四六级专注背词</p>
+          <p className="text-[11px] text-zinc-400">四六级专注背词</p>
         </div>
       </div>
 
@@ -55,13 +55,13 @@ export function Sidebar() {
       <div className="space-y-3 border-t border-zinc-800/80 p-3">
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-xl border border-zinc-800 bg-card/60 px-3 py-2">
-            <p className="flex items-center gap-1 text-[10px] uppercase tracking-wide text-zinc-500">
+            <p className="flex items-center gap-1 text-[10px] uppercase tracking-wide text-zinc-400">
               <Flame className="h-3 w-3 text-amber-400" /> 今日
             </p>
             <p className="mt-0.5 font-mono text-base text-ink">{studiedToday}</p>
           </div>
           <div className="rounded-xl border border-zinc-800 bg-card/60 px-3 py-2">
-            <p className="text-[10px] uppercase tracking-wide text-zinc-500">已掌握</p>
+            <p className="text-[10px] uppercase tracking-wide text-zinc-400">已掌握</p>
             <p className="mt-0.5 font-mono text-base text-emerald-400">{mastered}</p>
           </div>
         </div>
@@ -83,7 +83,7 @@ export function Sidebar() {
           </div>
           <div className="min-w-0 flex-1 leading-tight">
             <p className="truncate text-xs text-ink">{user?.name ?? "游客学习者"}</p>
-            <p className="truncate text-[10px] text-zinc-500">
+            <p className="truncate text-[10px] text-zinc-400">
               {user?.email ?? `当前词书 ${settings.book}`}
             </p>
           </div>

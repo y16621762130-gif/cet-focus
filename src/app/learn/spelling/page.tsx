@@ -209,7 +209,7 @@ export default function SpellingPage() {
             </div>
 
             <div className="mt-6 text-center">
-              <p className="text-xs uppercase tracking-wider text-zinc-500">中文释义</p>
+              <p className="text-xs uppercase tracking-wider text-zinc-400">中文释义</p>
               <p className="mt-2 text-xl font-medium leading-relaxed text-ink sm:text-2xl">
                 {current.meaning}
               </p>
@@ -324,7 +324,7 @@ export default function SpellingPage() {
             )}
           </div>
 
-          <p className="px-1 text-center text-[11px] text-zinc-600">
+          <p className="px-1 text-center text-[11px] text-zinc-400">
             逐字母输入即实时校验 · 错误会震动并计入错题本 · Enter 提交 / 继续
           </p>
         </div>

@@ -62,6 +62,86 @@
 @layer components {
   .surface-card {
     @apply rounded-2xl border border-zinc-800 bg-card/80 shadow-card backdrop-blur-sm;
+    /* A hairline of light along the top edge gives the card thickness against
+       the near-black page without changing the palette. */
+    background-image: linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.028),
+      rgba(255, 255, 255, 0) 96px
+    );
+    background-clip: padding-box;
+  }
+
+  /* Native range inputs render a chrome-white track on dark surfaces, which
+     reads as a different design system. Match the hand-built controls. */
+  .range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 24px;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .range::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 999px;
+    background: #27272a;
+  }
+
+  .range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    margin-top: -5px;
+    height: 16px;
+    width: 16px;
+    border: none;
+    border-radius: 999px;
+    background: #ffffff;
+    box-shadow:
+      0 0 0 4px rgba(99, 102, 241, 0.18),
+      0 2px 6px rgba(0, 0, 0, 0.6);
+    transition:
+      box-shadow 0.15s ease,
+      transform 0.15s ease;
+  }
+
+  .range:hover::-webkit-slider-thumb {
+    box-shadow:
+      0 0 0 6px rgba(99, 102, 241, 0.22),
+      0 2px 6px rgba(0, 0, 0, 0.6);
+  }
+
+  .range:active::-webkit-slider-thumb {
+    transform: scale(0.94);
+  }
+
+  .range::-moz-range-track {
+    height: 6px;
+    border-radius: 999px;
+    background: #27272a;
+  }
+
+  .range::-moz-range-thumb {
+    height: 16px;
+    width: 16px;
+    border: none;
+    border-radius: 999px;
+    background: #ffffff;
+    box-shadow:
+      0 0 0 4px rgba(99, 102, 241, 0.18),
+      0 2px 6px rgba(0, 0, 0, 0.6);
+  }
+
+  .range:focus-visible {
+    outline: none;
+  }
+
+  .range:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 5px rgba(99, 102, 241, 0.45);
+  }
+
+  .range:focus-visible::-moz-range-thumb {
+    box-shadow: 0 0 0 5px rgba(99, 102, 241, 0.45);
   }
 
   .focus-ring {
@@ -70,6 +150,15 @@
 
   .kbd {
     @apply inline-flex h-6 min-w-6 items-center justify-center rounded-md border border-zinc-700 bg-zinc-900 px-1.5 font-mono text-[11px] text-zinc-400;
+  }
+
+  /* `appearance-none` selects lose their affordance entirely; a flat chevron
+     restores "this opens a list" without a wrapper element. */
+  .select-chevron {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.625rem center;
+    background-size: 0.875rem;
   }
 
   .no-scrollbar::-webkit-scrollbar {
@@ -85,6 +174,7 @@
   .safe-bottom {
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
+
   .text-balance {
     text-wrap: balance;
   }
@@ -92,5 +182,18 @@
     display: grid;
     grid-auto-flow: column;
     grid-template-rows: repeat(7, 1fr);
+  }
+}
+
+/* Respect the OS-level motion preference: looping and sliding animations
+   collapse to a near-instant state change rather than being hidden. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

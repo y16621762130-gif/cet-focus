@@ -43,7 +43,7 @@ export function SyncBadge({ compact = false }: { compact?: boolean }) {
       <Icon className={cn("h-3.5 w-3.5", item.tone, syncStatus === "syncing" && "animate-spin")} />
       <span className={cn(item.tone)}>{item.label}</span>
       {!compact && (
-        <RefreshCw className="h-3 w-3 text-zinc-600 transition-transform hover:rotate-90" />
+        <RefreshCw className="h-3 w-3 text-zinc-500 transition-transform hover:rotate-90" />
       )}
     </button>
   );

@@ -161,7 +161,7 @@ export default function CardsPage() {
             <RevealButton onClick={reveal} />
           )}
 
-          <div className="flex items-center justify-between px-1 text-[11px] text-zinc-600">
+          <div className="flex items-center justify-between px-1 text-[11px] text-zinc-400">
             <span className="flex items-center gap-1">
               <Star className="h-3 w-3" /> 快捷键 1/2/3 评分 · 空格翻转 · Tab 重听
             </span>

@@ -21,7 +21,7 @@ export function IpaLine({
         className="group inline-flex items-center gap-1 rounded-md px-1.5 py-1 transition-colors hover:bg-zinc-900 hover:text-ink"
         title="播放英音"
       >
-        <span className="text-[10px] uppercase text-zinc-600">UK</span>
+        <span className="text-[10px] uppercase text-zinc-400">UK</span>
         <span className="font-mono">{entry.phoneticUK}</span>
         <Volume2 className="h-3 w-3 opacity-40 group-hover:opacity-100" />
       </button>
@@ -31,7 +31,7 @@ export function IpaLine({
         className="group inline-flex items-center gap-1 rounded-md px-1.5 py-1 transition-colors hover:bg-zinc-900 hover:text-ink"
         title="播放美音"
       >
-        <span className="text-[10px] uppercase text-zinc-600">US</span>
+        <span className="text-[10px] uppercase text-zinc-400">US</span>
         <span className="font-mono">{entry.phoneticUS}</span>
         <Volume2 className="h-3 w-3 opacity-40 group-hover:opacity-100" />
       </button>
@@ -59,7 +59,7 @@ export function WordCard({
   return (
     <div
       onClick={onFlip}
-      className="surface-card relative min-h-[340px] cursor-pointer select-none overflow-hidden p-6 sm:min-h-[420px] sm:p-9"
+      className="surface-card relative flex min-h-[340px] cursor-pointer select-none flex-col overflow-hidden p-6 sm:min-h-[420px] sm:p-9"
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand/40 to-transparent" />
       <div className="flex items-start justify-between">
@@ -97,7 +97,14 @@ export function WordCard({
         </div>
       </div>
 
-      <div className="mt-6 flex flex-col items-center text-center sm:mt-10">
+      {/* Before the reveal the card is mostly empty, so the headword centres in
+          the space that is left; once the meaning is out the block flows again. */}
+      <div
+        className={cn(
+          "flex flex-col items-center text-center",
+          revealed ? "mt-6 sm:mt-10" : "flex-1 justify-center",
+        )}
+      >
         <h2 className="break-all font-semibold tracking-tight text-ink [font-size:clamp(2rem,7vw,3.25rem)]">
           {entry.word}
         </h2>
@@ -115,7 +122,7 @@ export function WordCard({
             exit={{ opacity: 0 }}
             className="mt-10 flex flex-col items-center gap-2"
           >
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-950/60 px-3 py-1.5 text-[11px] text-zinc-500">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-950/60 px-3 py-1.5 text-[11px] text-zinc-400">
               <ChevronsUpDown className="h-3 w-3" />
               点击卡片或按空格展开释义
             </span>
@@ -130,7 +137,7 @@ export function WordCard({
             className="mt-7 space-y-4 text-left"
           >
             <div>
-              <p className="text-[11px] uppercase tracking-wider text-zinc-500">释义</p>
+              <p className="text-[11px] uppercase tracking-wider text-zinc-400">释义</p>
               <p className="mt-1 text-lg font-medium leading-relaxed text-ink">{entry.meaning}</p>
             </div>
 
@@ -138,13 +145,13 @@ export function WordCard({
               <div className="grid gap-3 sm:grid-cols-2">
                 {entry.roots && (
                   <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/40 p-3">
-                    <p className="text-[11px] uppercase tracking-wider text-zinc-500">词根词缀</p>
+                    <p className="text-[11px] uppercase tracking-wider text-zinc-400">词根词缀</p>
                     <p className="mt-1 text-xs leading-relaxed text-zinc-300">{entry.roots}</p>
                   </div>
                 )}
                 {entry.mnemonic && (
                   <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/40 p-3">
-                    <p className="text-[11px] uppercase tracking-wider text-zinc-500">记忆法</p>
+                    <p className="text-[11px] uppercase tracking-wider text-zinc-400">记忆法</p>
                     <p className="mt-1 text-xs leading-relaxed text-zinc-300">{entry.mnemonic}</p>
                   </div>
                 )}
@@ -153,7 +160,7 @@ export function WordCard({
 
             {entry.exampleEn && (
               <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/40 p-3">
-                <p className="text-[11px] uppercase tracking-wider text-zinc-500">双语例句</p>
+                <p className="text-[11px] uppercase tracking-wider text-zinc-400">双语例句</p>
                 <p className="mt-1 text-sm leading-relaxed text-ink">{entry.exampleEn}</p>
                 {entry.exampleZh && (
                   <p className="mt-1 text-xs leading-relaxed text-zinc-500">{entry.exampleZh}</p>

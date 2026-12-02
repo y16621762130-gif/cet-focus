@@ -247,12 +247,12 @@ function SentenceLab({
                 ))}
               </div>
             )}
-            {data.tip && <p className="text-[11px] leading-relaxed text-zinc-500">{data.tip}</p>}
+            {data.tip && <p className="text-[11px] leading-relaxed text-zinc-400">{data.tip}</p>}
             <div className="flex items-center gap-2">
               <Button size="sm" variant="secondary" onClick={() => void generate()}>
                 <RefreshCw className="h-3.5 w-3.5" /> 再生成一句
               </Button>
-              {data.mock && <span className="text-[11px] text-zinc-600">内置示例内容</span>}
+              {data.mock && <span className="text-[11px] text-zinc-400">内置示例内容</span>}
             </div>
           </div>
         )}
@@ -338,7 +338,7 @@ function StoryLab({ pool, speak }: { pool: string[]; speak: (text: string) => vo
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] text-zinc-500">
+            <span className="text-[11px] text-zinc-400">
               已选 <span className="font-mono text-ink">{selected.length}</span> / 10（至少 5 个）
             </span>
             <div className="flex items-center gap-2">
@@ -396,7 +396,7 @@ function StoryLab({ pool, speak }: { pool: string[]; speak: (text: string) => vo
             </p>
             {data.translation && (
               <div className="border-t border-zinc-800/70 pt-3">
-                <p className="text-[11px] uppercase tracking-wider text-zinc-500">中文对照</p>
+                <p className="text-[11px] uppercase tracking-wider text-zinc-400">中文对照</p>
                 <p className="mt-1 text-xs leading-relaxed text-zinc-400">{data.translation}</p>
               </div>
             )}
@@ -404,7 +404,7 @@ function StoryLab({ pool, speak }: { pool: string[]; speak: (text: string) => vo
               <Button size="sm" variant="secondary" onClick={() => void generate()}>
                 <RefreshCw className="h-3.5 w-3.5" /> 换一个故事
               </Button>
-              {data.mock && <span className="text-[11px] text-zinc-600">内置示例内容</span>}
+              {data.mock && <span className="text-[11px] text-zinc-400">内置示例内容</span>}
             </div>
           </CardContent>
         </Card>

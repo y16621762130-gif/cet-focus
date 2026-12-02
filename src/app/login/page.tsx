@@ -87,7 +87,7 @@ export default function LoginPage() {
           登录
         </Button>
 
-        <p className="text-center text-[11px] text-zinc-600">
+        <p className="text-center text-[11px] text-zinc-400">
           体验账号：demo@cet.focus / demo1234（运行 seed 后可用）
         </p>
       </form>

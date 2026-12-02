@@ -46,7 +46,7 @@ export function Topbar() {
 
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-sm font-semibold text-ink">{nav?.label ?? "CET Focus"}</h1>
-          <p className="hidden truncate text-[11px] text-zinc-500 sm:block">
+          <p className="hidden truncate text-[11px] text-zinc-400 sm:block">
             {nav?.description ?? "四六级专注背词"}
           </p>
         </div>
@@ -82,7 +82,7 @@ export function Topbar() {
                 <Icon className="h-4 w-4" />
                 <div className="flex-1">
                   <p>{item.label}</p>
-                  <p className="text-[11px] text-zinc-500">{item.description}</p>
+                  <p className="text-[11px] text-zinc-400">{item.description}</p>
                 </div>
               </Link>
             );
@@ -115,7 +115,7 @@ export function ShortcutList() {
           <span className="text-xs text-zinc-400">{desc}</span>
         </div>
       ))}
-      <p className="pt-2 text-[11px] leading-relaxed text-zinc-500">
+      <p className="pt-2 text-[11px] leading-relaxed text-zinc-400">
         移动端：底部为单手拇指操作区，评分按钮与拼写输入均贴近屏幕下缘。
       </p>
     </div>

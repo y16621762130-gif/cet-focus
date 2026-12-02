@@ -104,7 +104,7 @@ export function AiSentenceDrawer({
 
             {data.collocations.length > 0 && (
               <div>
-                <p className="mb-2 text-[11px] uppercase tracking-wider text-zinc-500">高频搭配</p>
+                <p className="mb-2 text-[11px] uppercase tracking-wider text-zinc-400">高频搭配</p>
                 <div className="flex flex-wrap gap-2">
                   {data.collocations.map((c) => (
                     <Badge key={c} tone="brand">
@@ -125,7 +125,7 @@ export function AiSentenceDrawer({
             )}
 
             {data.mock && (
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 text-[11px] leading-relaxed text-zinc-500">
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 text-[11px] leading-relaxed text-zinc-400">
                 <p className="flex items-center gap-1 text-zinc-400">
                   <Sparkles className="h-3 w-3" /> 当前为内置示例内容
                 </p>

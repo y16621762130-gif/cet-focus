@@ -55,7 +55,7 @@ export function SessionProgress({
 }) {
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between text-[11px] text-zinc-500">
+      <div className="flex items-center justify-between text-[11px] text-zinc-400">
         <span>
           <span className="font-mono text-ink">{Math.min(index + 1, total)}</span> / {total}
         </span>

@@ -61,7 +61,7 @@ function Metric({ label, value, tone }: { label: string; value: number; tone: st
   return (
     <div className="rounded-xl border border-zinc-800 bg-zinc-950/40 px-2 py-3">
       <p className={`font-mono text-lg ${tone}`}>{value}</p>
-      <p className="text-[10px] text-zinc-500">{label}</p>
+      <p className="text-[10px] text-zinc-400">{label}</p>
     </div>
   );
 }

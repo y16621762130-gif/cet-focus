@@ -48,7 +48,7 @@ export default function DashboardPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 px-4 py-5 sm:px-6 sm:py-7">
-      <section className="flex flex-wrap items-end justify-between gap-3">
+      <section className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <div>
           <p className="text-xs text-zinc-500">
             {new Date().toLocaleDateString("zh-CN", { month: "long", day: "numeric", weekday: "long" })}
@@ -64,7 +64,7 @@ export default function DashboardPage() {
         </div>
         <Link
           href="/decks"
-          className="focus-ring inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-card px-3 py-2 text-xs text-muted transition-colors hover:border-zinc-700 hover:text-ink"
+          className="focus-ring inline-flex items-center gap-1.5 self-start rounded-xl border border-zinc-800 bg-card px-3 py-2 text-xs text-muted transition-colors hover:border-zinc-700 hover:text-ink"
         >
           <BookOpen className="h-3.5 w-3.5" /> 切换词书与计划
         </Link>
@@ -75,7 +75,7 @@ export default function DashboardPage() {
           <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-brand/10 blur-3xl" />
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs uppercase tracking-wider text-zinc-500">今日任务</p>
+              <p className="text-xs uppercase tracking-wider text-zinc-400">今日任务</p>
               <p className="mt-1 text-sm text-zinc-400">
                 待复习 <span className="font-mono text-ink">{queue.dueCount}</span> · 新词{" "}
                 <span className="font-mono text-ink">{queue.freshCount}</span>
@@ -91,7 +91,7 @@ export default function DashboardPage() {
               <span className="font-mono text-2xl font-semibold text-ink">
                 {Math.round(todayPct)}%
               </span>
-              <span className="text-[10px] text-zinc-500">今日进度</span>
+              <span className="text-[10px] text-zinc-400">今日进度</span>
             </ProgressRing>
 
             <div className="grid w-full grid-cols-2 gap-2.5">
@@ -112,24 +112,24 @@ export default function DashboardPage() {
         <div className="grid gap-4">
           <div className="surface-card p-5">
             <div className="flex items-center justify-between">
-              <p className="text-xs uppercase tracking-wider text-zinc-500">连续打卡</p>
+              <p className="text-xs uppercase tracking-wider text-zinc-400">连续打卡</p>
               <Flame className="h-4 w-4 text-amber-400" />
             </div>
             <p className="mt-2 font-mono text-3xl font-semibold text-ink">
               {streak}
               <span className="ml-1 text-sm font-normal text-zinc-500">天</span>
             </p>
-            <p className="mt-1 text-[11px] text-zinc-500">
+            <p className="mt-1 text-[11px] text-zinc-400">
               {streak === 0 ? "今天学一个词就能点亮打卡" : "保持节奏，别让火苗熄灭"}
             </p>
           </div>
           <div className="surface-card p-5">
             <div className="flex items-center justify-between">
-              <p className="text-xs uppercase tracking-wider text-zinc-500">已掌握</p>
+              <p className="text-xs uppercase tracking-wider text-zinc-400">已掌握</p>
               <Target className="h-4 w-4 text-emerald-400" />
             </div>
             <p className="mt-2 font-mono text-3xl font-semibold text-emerald-400">{stats.mastered}</p>
-            <div className="mt-3 flex items-center justify-between text-[11px] text-zinc-500">
+            <div className="mt-3 flex items-center justify-between text-[11px] text-zinc-400">
               <span>学习中 {stats.learning}</span>
               <span>复习中 {stats.review}</span>
             </div>
@@ -141,34 +141,29 @@ export default function DashboardPage() {
         <div className="surface-card p-5">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs uppercase tracking-wider text-zinc-500">最近 30 天</p>
-              <p className="mt-0.5 text-[11px] text-zinc-500">深浅代表当天学习量</p>
+              <p className="text-xs uppercase tracking-wider text-zinc-400">最近 30 天</p>
+              <p className="mt-0.5 text-[11px] text-zinc-400">深浅代表当天学习量</p>
             </div>
-            <TrendingUp className="h-4 w-4 text-zinc-600" />
+            <TrendingUp className="h-4 w-4 text-zinc-500" />
           </div>
-          <div className="mt-4 flex items-end gap-[3px] overflow-x-auto no-scrollbar pb-1">
+          <div className="mt-4 grid grid-cols-10 gap-1.5">
             {heat.map((cell) => (
               <div
                 key={cell.date}
-                className="group relative flex min-w-0 flex-1 flex-col items-center gap-1"
-              >
-                <div
-                  title={`${cell.label} · ${cell.count} 词`}
-                  className={cn(
-                    "h-6 w-full max-w-4 rounded-[3px] transition-colors sm:h-8",
-                    cell.level === 0 && "bg-zinc-800/70",
-                    cell.level === 1 && "bg-brand/30",
-                    cell.level === 2 && "bg-brand/50",
-                    cell.level === 3 && "bg-brand/70",
-                    cell.level === 4 && "bg-brand",
-                    cell.isToday && "ring-1 ring-brand-soft/70",
-                  )}
-                />
-                {cell.isToday && <span className="text-[9px] text-brand-soft">今</span>}
-              </div>
+                title={`${cell.label} · ${cell.count} 词`}
+                className={cn(
+                  "aspect-square rounded-[4px] transition-colors",
+                  cell.level === 0 && "bg-zinc-800/70",
+                  cell.level === 1 && "bg-brand/30",
+                  cell.level === 2 && "bg-brand/50",
+                  cell.level === 3 && "bg-brand/70",
+                  cell.level === 4 && "bg-brand",
+                  cell.isToday && "ring-1 ring-brand-soft/80 ring-offset-2 ring-offset-card",
+                )}
+              />
             ))}
           </div>
-          <div className="mt-3 flex items-center justify-between text-[10px] text-zinc-600">
+          <div className="mt-3 flex items-center justify-between text-[10px] text-zinc-400">
             <span>{heat[0]?.label}</span>
             <div className="flex items-center gap-1">
               <span>少</span>
@@ -193,7 +188,7 @@ export default function DashboardPage() {
 
         <div className="surface-card flex flex-col p-5">
           <div className="flex items-center justify-between">
-            <p className="whitespace-nowrap text-xs uppercase tracking-wider text-zinc-500">薄弱词</p>
+            <p className="whitespace-nowrap text-xs uppercase tracking-wider text-zinc-400">薄弱词</p>
             <Link href="/notebook" className="whitespace-nowrap text-[11px] text-brand-soft hover:underline">
               全部
             </Link>
@@ -225,7 +220,7 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      <p className="pb-2 text-center text-[11px] text-zinc-600">
+      <p className="pb-2 text-center text-[11px] text-zinc-400">
         数据保存在本地 IndexedDB · 登录后自动双向同步 ·{" "}
         {logs.some((l) => l.date === todayKey()) ? "今天已记录" : "今天还没有学习记录"}
       </p>
@@ -236,7 +231,7 @@ export default function DashboardPage() {
 function StatMini({ label, value, tone }: { label: string; value: string | number; tone: string }) {
   return (
     <div className="rounded-xl border border-zinc-800 bg-zinc-950/40 px-3 py-2">
-      <p className="text-[10px] text-zinc-500">{label}</p>
+      <p className="text-[10px] text-zinc-400">{label}</p>
       <p className={cn("mt-0.5 font-mono text-base", tone)}>{value}</p>
     </div>
   );

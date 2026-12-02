@@ -100,7 +100,7 @@ export default function DecksPage() {
                     </span>
                   )}
                 </div>
-                <p className="mt-1 text-[11px] text-zinc-500">{book.desc}</p>
+                <p className="mt-1 text-[11px] text-zinc-400">{book.desc}</p>
                 <p className="mt-2 font-mono text-[11px] text-zinc-400">
                   已学 {learnedByBook(book.id)} / {total}
                 </p>
@@ -131,7 +131,7 @@ export default function DecksPage() {
                 step={5}
                 value={settings.dailyNew}
                 onChange={(e) => void updateSettings({ dailyNew: Number(e.target.value) })}
-                className="mt-2 w-full accent-indigo-500"
+                className="range mt-1"
               />
             </div>
             <div>
@@ -146,7 +146,7 @@ export default function DecksPage() {
                 step={10}
                 value={settings.dailyReview}
                 onChange={(e) => void updateSettings({ dailyReview: Number(e.target.value) })}
-                className="mt-2 w-full accent-indigo-500"
+                className="range mt-1"
               />
             </div>
           </div>
@@ -176,7 +176,7 @@ export default function DecksPage() {
               </Select>
             </div>
           </div>
-          <p className="text-[11px] text-zinc-600">
+          <p className="text-[11px] text-zinc-400">
             发音优先使用浏览器 Web Speech API，不支持时自动回退到在线词典音频。
           </p>
         </CardContent>
@@ -214,7 +214,7 @@ export default function DecksPage() {
                 >
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm text-ink">{deck.name}</p>
-                    <p className="text-[11px] text-zinc-500">
+                    <p className="text-[11px] text-zinc-400">
                       {deck.words.length} 个词条 · 更新于{" "}
                       {new Date(deck.updatedAt).toLocaleDateString("zh-CN")}
                     </p>
@@ -266,7 +266,7 @@ export default function DecksPage() {
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950/40 p-3">
               <div>
                 <p className="text-sm text-ink">{user.name ?? user.email}</p>
-                <p className="text-[11px] text-zinc-500">{user.email}</p>
+                <p className="text-[11px] text-zinc-400">{user.email}</p>
               </div>
               <div className="flex items-center gap-2">
                 <Button
@@ -291,7 +291,7 @@ export default function DecksPage() {
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/25 bg-brand/5 p-4">
               <div>
                 <p className="text-sm text-ink">当前为游客模式</p>
-                <p className="mt-0.5 text-[11px] text-zinc-500">
+                <p className="mt-0.5 text-[11px] text-zinc-400">
                   注册后本机进度会自动上传，并可在多端继续学习。
                 </p>
               </div>
@@ -324,7 +324,7 @@ export default function DecksPage() {
             >
               <Trash2 className="h-3.5 w-3.5" /> 清空本机数据
             </Button>
-            <span className="text-[11px] text-zinc-600">
+            <span className="text-[11px] text-zinc-400">
               <Badge tone="default">{settings.book}</Badge> 词书 ·{" "}
               {Object.keys(progress).length} 条学习记录
             </span>
@@ -332,7 +332,7 @@ export default function DecksPage() {
         </CardContent>
       </Card>
 
-      <div className="flex items-center justify-center gap-2 pb-2 text-[11px] text-zinc-600">
+      <div className="flex items-center justify-center gap-2 pb-2 text-[11px] text-zinc-400">
         <Sparkles className="h-3 w-3" />
         AI 助记在未配置 API Key 时会使用内置高质量示例，配置方式见 README / .env.example
       </div>
@@ -355,7 +355,7 @@ function SettingRow({
     <div className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950/40 p-3">
       <div>
         <p className="text-xs text-zinc-300">{label}</p>
-        <p className="text-[10px] text-zinc-600">{hint}</p>
+        <p className="text-[10px] text-zinc-400">{hint}</p>
       </div>
       <Switch checked={checked} onCheckedChange={onChange} label={label} />
     </div>
