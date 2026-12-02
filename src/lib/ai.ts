@@ -106,8 +106,8 @@ function modelName(): string {
  * AI_REASONING_EFFORT (e.g. "low") is forwarded when configured. OpenAI's own
  * endpoints reject the field, so it is only sent when set.
  */
-function reasoningParams(): Record<string, unknown> {
-  const effort = process.env.AI_REASONING_EFFORT?.trim();
+function reasoningParams(override?: string): Record<string, unknown> {
+  const effort = (override ?? process.env.AI_REASONING_EFFORT)?.trim();
   return effort ? { reasoning_effort: effort } : {};
 }
 
@@ -251,6 +251,7 @@ async function chatJSON(
   retry = false,
   maxTokens = 1600,
   timeoutMs = DEFAULT_TIMEOUT_MS,
+  reasoningEffort?: string,
 ): Promise<Record<string, unknown>> {
   const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [
     { role: "system", content: system },
@@ -268,14 +269,14 @@ async function chatJSON(
     max_tokens: maxTokens,
     response_format: { type: "json_object" },
     messages,
-    ...reasoningParams(),
+    ...reasoningParams(reasoningEffort),
   } as OpenAI.Chat.ChatCompletionCreateParamsNonStreaming);
   const text = res.choices[0]?.message?.content ?? "";
   const parsed = extractJson(text);
   // An empty object is not a parse failure to JSON.parse, but it carries no
   // payload — treat it like a failure so the retry path runs.
   if (parsed && Object.keys(parsed).length > 0) return unwrapSingleWrapper(parsed);
-  if (!retry) return chatJSON(system, user, true, maxTokens, timeoutMs);
+  if (!retry) return chatJSON(system, user, true, maxTokens, timeoutMs, reasoningEffort);
   throw new Error(`AI 返回内容不是合法 JSON：${text.slice(0, 160)}`);
 }
 
@@ -289,6 +290,7 @@ async function chatStructured(
   tool: { name: string; description: string; parameters: Record<string, unknown> },
   maxTokens = 1600,
   timeoutMs = DEFAULT_TIMEOUT_MS,
+  reasoningEffort?: string,
 ): Promise<Record<string, unknown>> {
   try {
     const res = await client(timeoutMs).chat.completions.create({
@@ -301,7 +303,7 @@ async function chatStructured(
         { role: "system", content: `${system}\n必须调用 ${tool.name} 工具来返回结果。` },
         { role: "user", content: user },
       ],
-      ...reasoningParams(),
+      ...reasoningParams(reasoningEffort),
     } as OpenAI.Chat.ChatCompletionCreateParamsNonStreaming);
     const call = res.choices[0]?.message?.tool_calls?.[0];
     const args = call && call.type === "function" ? call.function.arguments : "";
@@ -316,7 +318,7 @@ async function chatStructured(
     }
     console.error("[ai] tool-call structured output failed, retrying as plain JSON:", error);
   }
-  return chatJSON(system, user, false, maxTokens, timeoutMs);
+  return chatJSON(system, user, false, maxTokens, timeoutMs, reasoningEffort);
 }
 
 // -------------------------------------------------------------------- caching
@@ -914,10 +916,20 @@ const BankedClozeSchema = z.object({
   id: z.string().default("ai-banked"),
   title: z.string().min(1),
   passage: z.string().min(200),
+  // The tool asks for exactly 15 options, but a model that returns 12 usable
+  // ones still yields a playable paper — rejecting that would throw away a
+  // 30-second generation for a formatting detail.
   wordBank: z
-    .array(z.object({ label: z.string(), word: z.string(), pos: z.string().default(""), meaning: z.string().default("") }))
-    .min(15)
-    .max(15),
+    .array(
+      z.object({
+        label: z.string(),
+        word: z.string(),
+        pos: z.string().default(""),
+        meaning: z.string().default(""),
+      }),
+    )
+    .min(10)
+    .max(20),
   answers: z
     .array(
       z.object({
@@ -999,14 +1011,24 @@ export async function generateBankedCloze(
         // longer output needs more than the default 45 s of wall-clock.
         6000,
         120_000,
+        // Composing the paper is ~4k output tokens; thinking tokens add tens of
+        // seconds of wall-clock without improving which word fits which blank.
+        "low",
       ),
     fallback: () => pickBankedCloze(),
   });
 
   // Guard against a model that ignores the [1]..[10] convention: the UI needs
-  // exactly ten markers to render blanks.
+  // exactly ten markers to render blanks. Every answer must also point at an
+  // option that actually exists, otherwise the result panel renders a blank
+  // where the word should be and the paper cannot be scored.
   const markers = data.passage.match(/\[\d+\]/g) ?? [];
-  if (markers.length !== 10 || data.answers.length !== 10) {
+  const labels = new Set(data.wordBank.map((w) => w.label.trim().toUpperCase()));
+  const dangling = data.answers.filter((a) => !labels.has(a.label.trim().toUpperCase()));
+  if (markers.length !== 10 || data.answers.length !== 10 || dangling.length > 0) {
+    console.warn(
+      `[ai] banked-cloze unusable (markers=${markers.length}, answers=${data.answers.length}, dangling=${dangling.length}), using fallback`,
+    );
     const fallback = pickBankedCloze();
     return { ...fallback, mock: true, cached: false, configured: aiConfigured(), fallbackReason: "upstream_error" };
   }

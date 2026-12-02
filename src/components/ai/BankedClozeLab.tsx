@@ -137,7 +137,9 @@ export function BankedClozeLab({ book }: { book?: string }) {
       <Card>
         <CardHeader className="flex-row items-start justify-between gap-3">
           <div>
-            <CardTitle>选词填空 · 15 选 10</CardTitle>
+            <CardTitle>
+              选词填空 · {paper ? `${paper.wordBank.length} 选 ${paper.answers.length}` : "15 选 10"}
+            </CardTitle>
             <CardDescription>先点空格再点选项；词形已经按语法变形，看词性判断。</CardDescription>
           </div>
           <Button size="sm" variant="secondary" onClick={() => void load(true)} disabled={loading}>
