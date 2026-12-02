@@ -338,6 +338,9 @@ async function readCache<T>(
   try {
     const row = await prisma.aiCache.findUnique({ where: { cacheKey } });
     if (!row) return null;
+    // A payload produced by a different model is not a cache hit: serving the
+    // previous model's answer would hide the fact that AI_MODEL was changed.
+    if (row.model && row.model !== modelName()) return null;
     void prisma.aiCache
       .update({ where: { cacheKey }, data: { hits: { increment: 1 } } })
       .catch(() => {});
