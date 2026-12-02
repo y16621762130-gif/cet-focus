@@ -58,6 +58,11 @@ npx prisma studio    # 查看云端数据
 
 如果希望**提前预热**缓存（例如让新部署的服务器上常用词一打开就有例句），可以跑批量脚本见下方「词库构成」。
 
+> **升级已有部署时**：`AiCache` 是新增表，服务器上必须执行一次 `npx prisma db push`
+> （`deploy.sh` 已包含该步骤）。跳过它不会报错，但缓存读写会全部失败并回落到实时生成——
+> 功能看着正常，只是每个词的例句每次都要重新调用模型（约 6 秒 + 每次计费）。
+> 部署细节见 [DEPLOY.md](./DEPLOY.md)。
+
 **切换到 PostgreSQL**：把 `prisma/schema.prisma` 的 `provider` 改为 `postgresql`，设置 `DATABASE_URL`，再执行 `npx prisma db push` 即可（Schema 未使用任何 SQLite 专属特性，Json 字段统一以字符串存储）。
 
 ## 功能地图

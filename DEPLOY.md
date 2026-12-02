@@ -42,7 +42,7 @@ Prisma + SQLite  /opt/cet-focus/prisma/prod.db
 | --- | --- |
 | `/opt/cet-focus` | 应用根目录，属主 `cetfocus:cetfocus` |
 | `/opt/cet-focus/.env` | 生产环境变量，权限 `600`，含 `AUTH_SECRET`、AI Key，勿外传 |
-| `/opt/cet-focus/prisma/prod.db` | SQLite 数据库（已 seed 130 个词条） |
+| `/opt/cet-focus/prisma/prod.db` | SQLite 数据库（已 seed 4963 个词条：CET-4 2612 + CET-6 2351） |
 | `/opt/cet-focus/.next` | 生产构建产物 |
 | `/opt/cet-focus/deploy.sh` | 重新部署脚本 |
 | `/etc/nginx/cet-focus.locations.conf` | 站点根路径反代配置 |
@@ -64,6 +64,17 @@ curl -sI https://<你的域名>/ | head -3
 ```bash
 bash /opt/cet-focus/deploy.sh   # npm ci → prisma db push → next build → 重启 → 自检首页
 ```
+
+> **Schema 变更必须走 `prisma db push`。** 升级到带 AI 助记缓存的版本时，`AiCache`
+> 是新增表；跳过这一步不会报错，但缓存读写全部失败并回落到实时调用模型——功能看着正常，
+> 只是每个词的例句每次都要重新生成（首次约 6 秒，且每次计费）。
+> `deploy.sh` 里已含该步骤，手工部署时不要省略。
+>
+> 验证是否建表成功：
+>
+> ```bash
+> sqlite3 /opt/cet-focus/prisma/prod.db ".tables" | tr ' ' '\n' | grep AiCache
+> ```
 
 ## 环境变量
 
@@ -129,7 +140,7 @@ nginx -t && systemctl reload nginx
 - 站点根路径 200，HTTP/2，证书校验通过；`http://` → 301 跳 HTTPS
 - 全部页面 200：`/` `/learn/cards` `/learn/spelling` `/learn/quiz` `/notebook` `/decks` `/lab` `/login` `/register`
 - 注册 → `/api/sync` 推送 → 另一个空客户端拉取，进度/日志/设置完整回传（LWW 合并正常），Cookie 为 `HttpOnly`
-- `/api/words` 返回 130 条词库；`/api/ai/sentence`、`/api/ai/story` 返回真实模型结果（`mock: false`）
+- `/api/words` 返回 130 条词库（当次部署的精编词库；词库扩充后为 4963 条，可用 `/api/words?count=1` 核对）；`/api/ai/sentence`、`/api/ai/story` 返回真实模型结果（`mock: false`）
 - 既有反代路径部署前后状态码完全一致
 - `systemctl is-enabled cet-focus` → enabled（开机自启）；进程重启后数据与登录态保持
 - 浏览器实测：卡片评分 → IndexedDB 落库（SM-2 计算正确）→ 登录后顶栏显示「已同步」，云端确有对应行
