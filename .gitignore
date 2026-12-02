@@ -43,3 +43,4 @@ coverage/
 
 # local harness / editor state
 .claude/
+CLAUDE.md
