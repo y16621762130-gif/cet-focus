@@ -18,11 +18,9 @@ import {
   bumpLog,
   getProgressMap,
   getSettings,
-  mergeFromServer,
   putDeck,
   saveSettings,
   upsertProgress,
-  upsertProgressMany,
   deleteDeck,
   resetLocalData,
 } from "@/lib/db/repo";
@@ -343,12 +341,3 @@ export const useAppStore = create<AppState>((set, get) => ({
     await get().refreshAll();
   },
 }));
-
-export async function applyRemoteSnapshot(payload: {
-  progress: WordProgress[];
-  decks: CustomDeck[];
-  logs: StudyLog[];
-}) {
-  await mergeFromServer(payload);
-  await upsertProgressMany(payload.progress);
-}

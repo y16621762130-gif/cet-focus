@@ -70,7 +70,7 @@ export default function DashboardPage() {
         </Link>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
+      <section className="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <div className="surface-card relative overflow-hidden p-5 sm:p-6">
           <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-brand/10 blur-3xl" />
           <div className="flex items-center justify-between">
@@ -137,7 +137,7 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
+      <section className="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <div className="surface-card p-5">
           <div className="flex items-center justify-between">
             <div>
@@ -148,11 +148,14 @@ export default function DashboardPage() {
           </div>
           <div className="mt-4 flex items-end gap-[3px] overflow-x-auto no-scrollbar pb-1">
             {heat.map((cell) => (
-              <div key={cell.date} className="group relative flex flex-col items-center gap-1">
+              <div
+                key={cell.date}
+                className="group relative flex min-w-0 flex-1 flex-col items-center gap-1"
+              >
                 <div
                   title={`${cell.label} · ${cell.count} 词`}
                   className={cn(
-                    "h-6 w-3 rounded-[3px] transition-colors sm:h-8 sm:w-4",
+                    "h-6 w-full max-w-4 rounded-[3px] transition-colors sm:h-8",
                     cell.level === 0 && "bg-zinc-800/70",
                     cell.level === 1 && "bg-brand/30",
                     cell.level === 2 && "bg-brand/50",

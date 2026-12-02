@@ -40,3 +40,6 @@ Thumbs.db
 # test / coverage
 coverage/
 .vitest/
+
+# local harness / editor state
+.claude/

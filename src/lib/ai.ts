@@ -27,6 +27,8 @@ function client(): OpenAI {
   return new OpenAI({
     apiKey: process.env.AI_API_KEY ?? "",
     baseURL: process.env.AI_BASE_URL || "https://api.openai.com/v1",
+    timeout: 45_000,
+    maxRetries: 1,
   });
 }
 
@@ -34,28 +36,113 @@ function modelName(): string {
   return process.env.AI_MODEL || "gpt-4o-mini";
 }
 
-async function chatJSON(system: string, user: string): Promise<Record<string, unknown>> {
+/** 从模型输出里尽力提取一个 JSON 对象（兼容 markdown 代码块、前后缀说明文字）。 */
+function extractJson(raw: string): Record<string, unknown> | null {
+  const cleaned = raw
+    .replace(/```json/gi, "")
+    .replace(/```/g, "")
+    .trim();
+  const candidates = [cleaned];
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start >= 0 && end > start) candidates.push(cleaned.slice(start, end + 1));
+  for (const candidate of candidates) {
+    try {
+      const value: unknown = JSON.parse(candidate);
+      if (value && typeof value === "object" && !Array.isArray(value)) {
+        return value as Record<string, unknown>;
+      }
+    } catch {
+      // try next candidate
+    }
+  }
+  return null;
+}
+
+async function chatJSON(system: string, user: string, retry = false): Promise<Record<string, unknown>> {
+  const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [
+    { role: "system", content: system },
+    { role: "user", content: user },
+  ];
+  if (retry) {
+    messages.push({
+      role: "user",
+      content: "上一次回复不是合法 JSON。请只输出一个 JSON 对象，不要任何解释文字、不要 markdown 代码块。",
+    });
+  }
   const res = await client().chat.completions.create({
     model: modelName(),
-    temperature: 0.8,
+    temperature: retry ? 0.3 : 0.8,
+    max_tokens: 1600,
     response_format: { type: "json_object" },
-    messages: [
-      { role: "system", content: system },
-      { role: "user", content: user },
-    ],
+    messages,
   });
-  const text = res.choices[0]?.message?.content ?? "{}";
-  try {
-    return JSON.parse(text) as Record<string, unknown>;
-  } catch {
-    const start = text.indexOf("{");
-    const end = text.lastIndexOf("}");
-    if (start >= 0 && end > start) {
-      return JSON.parse(text.slice(start, end + 1)) as Record<string, unknown>;
-    }
-    throw new Error("AI 返回内容不是合法 JSON");
-  }
+  const text = res.choices[0]?.message?.content ?? "";
+  const parsed = extractJson(text);
+  if (parsed) return parsed;
+  if (!retry) return chatJSON(system, user, true);
+  throw new Error(`AI 返回内容不是合法 JSON：${text.slice(0, 160)}`);
 }
+
+/**
+ * 结构化输出：优先用 function calling（几乎不受代理/网关丢弃 response_format 的影响），
+ * 调用失败时退回纯文本 JSON 解析，两层都失败才抛错交给上层回落内置示例。
+ */
+async function chatStructured(
+  system: string,
+  user: string,
+  tool: { name: string; description: string; parameters: Record<string, unknown> },
+): Promise<Record<string, unknown>> {
+  try {
+    const res = await client().chat.completions.create({
+      model: modelName(),
+      temperature: 0.7,
+      max_tokens: 1600,
+      tools: [{ type: "function", function: tool }],
+      tool_choice: { type: "function", function: { name: tool.name } },
+      messages: [
+        { role: "system", content: `${system}\n必须调用 ${tool.name} 工具来返回结果。` },
+        { role: "user", content: user },
+      ],
+    });
+    const call = res.choices[0]?.message?.tool_calls?.[0];
+    const args = call && call.type === "function" ? call.function.arguments : "";
+    const parsed = args ? extractJson(args) : null;
+    if (parsed) return parsed;
+  } catch (error) {
+    console.error("[ai] tool-call structured output failed, retrying as plain JSON:", error);
+  }
+  return chatJSON(system, user);
+}
+
+const SENTENCE_TOOL = {
+  name: "emit_vocab_sentence",
+  description: "输出目标词的四六级例句、中文翻译、常用搭配和写作要点",
+  parameters: {
+    type: "object",
+    properties: {
+      sentence: { type: "string", description: "15-28 词的地道英文长句，必须包含目标词的原形或屈折形式" },
+      translation: { type: "string", description: "该句的准确中文翻译" },
+      collocations: { type: "array", items: { type: "string" }, description: "3 条高频搭配（英汉对照）" },
+      tip: { type: "string", description: "中文：该词在四六级写作中的使用要点或易错点" },
+    },
+    required: ["sentence", "translation", "collocations", "tip"],
+  },
+} as const;
+
+const STORY_TOOL = {
+  name: "emit_vocab_story",
+  description: "把用户给出的目标词串成一篇用于记忆的英文微故事，并给出完整中文翻译",
+  parameters: {
+    type: "object",
+    properties: {
+      title: { type: "string", description: "英文标题，不超过 8 个词" },
+      story: { type: "string", description: "约 150 个英文单词，必须自然用上每一个目标词" },
+      translation: { type: "string", description: "story 的完整中文翻译" },
+    },
+    required: ["title", "story", "translation"],
+  },
+} as const;
 
 async function lookupWord(word: string) {
   const lower = word.toLowerCase();
@@ -131,13 +218,12 @@ export async function generateSentence(word: string, book?: string): Promise<AiS
     const context = entry
       ? `词性：${entry.pos}；释义：${entry.meaning}；词根：${entry.roots}`
       : `目标词：${word}（${book ?? "CET"} 词汇）`;
-    const data = await chatJSON(
-      "你是一名中国大学英语四六级写作讲师。只输出 JSON，不要输出 markdown 代码块。" +
-        '返回格式：{"sentence": string, "translation": string, "collocations": string[], "tip": string}。' +
-        "sentence 必须是 15-28 词的地道英文长句，难度贴近 CET-4/CET-6 阅读或写作，且必须包含目标词的原形或屈折形式；" +
-        "translation 是该句的准确中文翻译；collocations 是 3 条高频搭配（英文，可带中文注释）；" +
-        "tip 用中文说明该词在四六级写作中的使用要点或易错点。",
+    const data = await chatStructured(
+      "你是一名中国大学英语四六级写作讲师。sentence 必须是 15-28 词的地道英文长句，难度贴近 CET-4/CET-6 阅读或写作，" +
+        "且必须包含目标词的原形或屈折形式；translation 是该句的准确中文翻译；" +
+        "collocations 是 3 条高频搭配（英汉对照）；tip 用中文说明该词在四六级写作中的使用要点或易错点。",
       `${context}\n目标词：${word}`,
+      SENTENCE_TOOL,
     );
     return {
       word,
@@ -147,7 +233,8 @@ export async function generateSentence(word: string, book?: string): Promise<AiS
       tip: String(data.tip ?? "").trim(),
       mock: false,
     };
-  } catch {
+  } catch (error) {
+    console.error("[ai] generateSentence failed, falling back to built-in example:", error);
     return buildMockSentence(word);
   }
 }
@@ -155,12 +242,12 @@ export async function generateSentence(word: string, book?: string): Promise<AiS
 export async function generateStory(words: string[]): Promise<AiStory> {
   if (!aiConfigured()) return buildMockStory(words);
   try {
-    const data = await chatJSON(
-      "你是一名英语创意写作教师，为学生编写用于记忆单词的英文微故事。只输出 JSON，不要输出 markdown 代码块。" +
-        '返回格式：{"title": string, "story": string, "translation": string}。' +
-        "story 约 150 个英文单词，必须自然地用上用户给出的每一个目标词（可用屈折形式），故事连贯、有画面感，难度贴近四六级阅读；" +
+    const data = await chatStructured(
+      "你是一名英语创意写作教师，为学生编写用于记忆单词的英文微故事。story 约 150 个英文单词，" +
+        "必须自然地用上用户给出的每一个目标词（可用屈折形式），故事连贯、有画面感，难度贴近四六级阅读；" +
         "translation 是 story 的完整中文翻译。",
       `目标词（全部必须出现）：${words.join(", ")}`,
+      STORY_TOOL,
     );
     const story = String(data.story ?? "").trim();
     if (!story) return buildMockStory(words);
@@ -171,7 +258,8 @@ export async function generateStory(words: string[]): Promise<AiStory> {
       translation: String(data.translation ?? "").trim(),
       mock: false,
     };
-  } catch {
+  } catch (error) {
+    console.error("[ai] generateStory failed, falling back to built-in story:", error);
     return buildMockStory(words);
   }
 }
